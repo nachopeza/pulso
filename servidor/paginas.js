@@ -54,6 +54,10 @@ export function pagina({ titulo, descripcion, canonica, cabeza = '', cuerpo, sit
 <link rel="preload" href="/fonts/archivo-latin-wdth-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/css/legal.css">
 <!-- Google AdSense: anuncios y aviso de cookies (el aviso se configura en AdSense → Privacidad y mensajes) -->
+<!-- Cookies: hasta que el lector elige, Google no pide anuncios. Si no las acepta, anuncios sin personalizar.
+     El aviso propio (js/cookies.js) solo sale si el de Google no está activo. -->
+<script>window.adsbygoogle=window.adsbygoogle||[];try{var c=localStorage.getItem('pulso-cookies');if(c==='no')adsbygoogle.requestNonPersonalizedAds=1;if(!c)adsbygoogle.pauseAdRequests=1;}catch(e){}</script>
+<script src="/js/cookies.js" defer></script>
 <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${ADSENSE}" crossorigin="anonymous"></script>
 <!-- Aviso de cookies de Google (AdSense → Privacidad y mensajes). Se carga aquí directamente:
      el script de anuncios solo lo trae cuando Google ya ha aprobado la web, y mientras tanto no salía. -->

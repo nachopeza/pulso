@@ -12,5 +12,5 @@ cp -R index.html aviso-legal.html privacidad.html cookies.html _headers robots.t
 # se queda con una copia vieja del diseño o del código. Solo se toca la copia de web/.
 VERSION=$(git rev-parse --short HEAD 2>/dev/null || date +%s)
 for f in web/index.html web/aviso-legal.html web/privacidad.html web/cookies.html web/admin/index.html; do
-  sed -i.bak -E "s#(href|src)=\"(css/[a-z]+\.css|js/(app|legal)\.js|admin\.css|admin\.js)\"#\1=\"\2?v=$VERSION\"#g" "$f" && rm -f "$f.bak"
+  sed -i.bak -E "s#(href|src)=\"(css/[a-z]+\.css|js/(app|legal|cookies)\.js|admin\.css|admin\.js)\"#\1=\"\2?v=$VERSION\"#g" "$f" && rm -f "$f.bak"
 done

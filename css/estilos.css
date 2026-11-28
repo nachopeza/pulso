@@ -681,8 +681,18 @@ main.flash .slide { scroll-margin-top: var(--cab); }
    en pequeño. Nunca usa los colores de sección ni el amarillo de golpe, para no confundirse con una noticia. */
 .publi { grid-column: 1 / -1; display: grid; gap: 8px; position: relative; padding: 14px 0; border-block: 1px solid var(--linea); }
 .publi-etq { font-size: 11px; font-weight: 650; letter-spacing: 0.06em; text-transform: uppercase; color: var(--suave); }
-/* Banner «de la casa»: texto con la tipografía de pulso, sin bloque oscuro */
-.publi-casa { grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 22px; }
+/* Banner «de la casa»: un bloque amarillo de pulso, que se vea. Tinta oscura igual de día y de noche. */
+.publi-casa {
+  grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 28px; row-gap: 10px;
+  background: var(--marca); color: var(--oscuro); border: 0; border-radius: var(--r-l);
+  padding: clamp(22px, 3.4vw, 36px);
+}
+.publi-casa .publi-etq { color: rgb(20 20 20 / 0.6); }
+.publi-casa .publi-tit { font-size: clamp(24px, 3.2vw, 38px); font-stretch: var(--ancha); line-height: 1.05; }
+.publi-casa .publi-tit::after { background: var(--oscuro); }
+.publi-casa .publi-txt p + p { color: rgb(20 20 20 / 0.75); font-size: clamp(15px, 1.4vw, 17px); margin-top: 8px; }
+.publi-casa .publi-btn { background: var(--oscuro); color: #fff; border-color: var(--oscuro); min-height: 52px; padding-inline: 26px; font-size: 16px; font-weight: 800; }
+.publi-casa .publi-btn:hover { background: #000; }
 .publi-casa .publi-etq { grid-column: 1 / -1; }
 /* El titular acaba en el punto amarillo de pulso, como el logo */
 .publi-tit::after { content: ""; display: inline-block; width: 0.26em; height: 0.26em; margin-left: 0.1em; border-radius: 50%; background: var(--marca); }
@@ -704,8 +714,10 @@ main.flash .slide { scroll-margin-top: var(--cab); }
 /* Tarjeta de publicidad del modo Flash: superficie neutra, como la portada y el final */
 .carta-publi { background: var(--sup); color: var(--tinta); grid-template-rows: 1fr; align-content: center; }
 .carta-publi .publi { border: 0; padding: 0; align-content: center; }
-.carta-publi .publi-casa { grid-template-columns: 1fr; row-gap: 14px; }
-.carta-publi .publi-tit { font-size: clamp(24px, 6vw, 32px); }
+/* En el Flash, el banner de la casa ocupa la tarjeta entera, en amarillo */
+.carta-publi:has(.publi-casa) { background: var(--marca); }
+.carta-publi .publi-casa { grid-template-columns: 1fr; row-gap: 16px; padding: 0; }
+.carta-publi .publi-tit { font-size: clamp(30px, 8vw, 44px); }
 .carta-publi .publi-img img { max-height: 60svh; object-fit: contain; }
 /* Si Google no ha puesto anuncio, la tarjeta no existe: el dedo pasa de largo */
 .slide-publi:has(.publi-ads):not(:has(ins[data-ad-status="filled"])) { height: 0; padding: 0; overflow: hidden; scroll-snap-align: none; }

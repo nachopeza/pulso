@@ -355,7 +355,7 @@
       const p = publiHTML('flash');
       return p ? `<section class="slide slide-publi" aria-label="Publicidad"><div class="carta carta-publi">${p}</div></section>` : '';
     };
-    return ultimaHoraHTML(true) + portada + lista.map((n, i) => cartaHTML(n, i, lista.length)
+    return ultimaHoraHTML(true) + recuentoHTML(true) + portada + lista.map((n, i) => cartaHTML(n, i, lista.length)
       + ((i + 1) % PUBLI_FLASH === 0 && i < lista.length - 1 ? publi() : '')).join('') + vacio + final + (lista.length ? pie : '');
   }
 
@@ -450,6 +450,118 @@
     return enFlash
       ? `<section class="slide" aria-label="Última hora"><div class="carta ultima-hora">${contenido}<p class="pista">${ICONO_ABAJO}Desliza para el resto</p></div></section>`
       : `<section class="ultima-hora" aria-label="Última hora">${contenido}</section>`;
+  }
+
+  // ---------- RECUENTO EN DIRECTO (noche electoral) ----------
+  // Hemiciclo de 350 escaños que se va llenando, % escrutado, partidos con su cambio frente a 2023,
+  // participación y una calculadora de sumas (tocas partidos y suma sus escaños). Los datos llegan
+  // con las noticias (estado.datos.recuento) y se cambian solos, sin recargar (ver comprobarNovedades).
+  // Orden de los partidos: por escaños, de más a menos (nada de izquierda/derecha: no lo decidimos nosotros).
+  const NUM = new Intl.NumberFormat('es-ES', { maximumFractionDigits: 2 });
+  const pctTxt = (n) => (n == null ? '—' : `${NUM.format(n)} %`);
+  estado.pacto = new Set();
+  // Posiciones de los 350 escaños: 12 filas en semicírculo; se llenan de izquierda a derecha
+  const ESCANOS = (() => {
+    const filas = 12, r0 = 0.38, total = 350;
+    const radios = Array.from({ length: filas }, (_, i) => r0 + (1 - r0) * i / (filas - 1));
+    const sumaR = radios.reduce((a, b) => a + b, 0);
+    const porFila = radios.map((r) => Math.round(total * r / sumaR));
+    porFila[filas - 1] += total - porFila.reduce((a, b) => a + b, 0);
+    const puntos = [];
+    radios.forEach((r, i) => {
+      for (let j = 0; j < porFila[i]; j++) {
+        const ang = Math.PI * (1 - j / (porFila[i] - 1));
+        puntos.push({ ang, x: 100 + 94 * r * Math.cos(ang), y: 100 - 94 * r * Math.sin(ang) });
+      }
+    });
+    return puntos.sort((a, b) => b.ang - a.ang || a.y - b.y);
+  })();
+  const partidosOrden = (r) => [...(r?.partidos || [])].sort((a, b) => b.escanos - a.escanos || (b.votos || 0) - (a.votos || 0));
+  // De qué partido es cada escaño (en orden), o null si aún no está decidido
+  function repartoEscanos(r) {
+    const lista = [];
+    for (const p of partidosOrden(r)) for (let i = 0; i < p.escanos; i++) lista.push(p);
+    return ESCANOS.map((_, i) => lista[i] || null);
+  }
+  function hemicicloHTML(r) {
+    const rep = repartoEscanos(r);
+    return `<svg class="rc-svg" viewBox="0 0 200 104" role="img" aria-label="Hemiciclo del Congreso: 350 escaños">${ESCANOS.map((e, i) => {
+      const p = rep[i];
+      return `<circle cx="${e.x.toFixed(2)}" cy="${e.y.toFixed(2)}" r="2.55" style="--i:${i}${p ? `;--c:${p.color}` : ''}"${p ? ` data-p="${esc(p.siglas)}"` : ''}></circle>`;
+    }).join('')}</svg>`;
+  }
+  function pactoHTML(r) {
+    const sel = partidosOrden(r).filter((p) => estado.pacto.has(p.siglas));
+    if (!sel.length) return '<p class="rc-pacto-txt">Toca partidos para sumar sus escaños. Hacen falta <b>176</b> para la mayoría absoluta.</p>';
+    const suma = sel.reduce((s, p) => s + p.escanos, 0);
+    const llega = suma >= 176;
+    return `<p class="rc-pacto-txt ${llega ? 'llega' : ''}"><span>${sel.map((p) => esc(p.siglas)).join(' + ')}</span>
+      <b class="rc-suma">${suma}</b> ${llega ? 'escaños: <strong>mayoría absoluta</strong>' : `escaños: faltan <strong>${176 - suma}</strong> para 176`}
+      <button type="button" class="rc-limpiar" data-pacto-limpiar>Borrar</button></p>
+      <p class="rc-nota">Es una suma, no un pacto: nadie lo ha anunciado.</p>`;
+  }
+  function recuentoDatosHTML(r, enFlash) {
+    const partidos = partidosOrden(r).filter((p) => p.escanos > 0 || p.votos);
+    const conEscanos = partidos.filter((p) => p.escanos > 0);
+    const filas = (enFlash ? conEscanos.slice(0, 8) : partidos.slice(0, 16)).map((p) => {
+      const d = p.escanos2023 == null ? '' : p.escanos - p.escanos2023;
+      const delta = d === '' ? '' : `<span class="rc-delta ${d > 0 ? 'sube' : d < 0 ? 'baja' : ''}">${d > 0 ? `+${d}` : d < 0 ? `−${-d}` : '='}</span>`;
+      return `<li><button type="button" class="rc-partido" data-pacto="${esc(p.siglas)}" aria-pressed="${estado.pacto.has(p.siglas)}" style="--c:${p.color}" ${p.escanos ? '' : 'disabled'}>
+        <i aria-hidden="true"></i><span class="rc-siglas">${esc(p.siglas)}</span>
+        <span class="rc-esc"><b>${p.escanos}</b>${delta}</span>
+        <span class="rc-votos">${p.votos == null ? '' : pctTxt(p.votos)}</span>
+      </button></li>`;
+    }).join('');
+    const part = (r.participacion || []).map((x) => `<li><span>${esc(x.hora)}</span><b>${pctTxt(x.pct)}</b>${x.pct2023 != null ? `<small>En 2023: ${pctTxt(x.pct2023)}</small>` : ''}</li>`).join('');
+    const esperando = r.fase === 'participacion' || !conEscanos.length;
+    return `<div class="rc-barra" role="progressbar" aria-label="Voto escrutado" aria-valuenow="${r.escrutado}" aria-valuemin="0" aria-valuemax="100">
+        <i style="width:${Math.min(100, r.escrutado)}%"></i><span>Escrutado <b>${pctTxt(r.escrutado)}</b></span></div>
+      ${esperando ? `<p class="rc-espera">${r.fase === 'participacion' ? 'Los colegios cierran a las 20:00. Los primeros resultados llegan poco después: el hemiciclo se irá llenando aquí.' : 'Llegando los primeros datos…'}</p>` : ''}
+      ${filas ? `<ul class="rc-partidos" aria-label="Escaños por partido. Toca para sumar">${filas}</ul>` : ''}
+      ${conEscanos.length ? `<div class="rc-pacto" aria-live="polite">${pactoHTML(r)}</div>` : ''}
+      ${part && (!enFlash || esperando) ? `<div class="rc-part"><h3>Participación</h3><ul>${part}</ul></div>` : ''}
+      <p class="rc-fuente">Fuente: <a href="${enlace(r.fuente?.url) || '#'}" target="_blank" rel="noopener">${esc(r.fuente?.nombre || 'Ministerio del Interior')}</a>${r.fase === 'final' ? '' : '. Escrutinio provisional: puede cambiar'}${enFlash ? '' : '. Los escaños de 2023 son los oficiales de la Junta Electoral Central'}.</p>`;
+  }
+  function recuentoHTML(enFlash) {
+    const r = estado.datos?.recuento;
+    if (!r?.activo || !['todo', 'elecciones'].includes(estado.cat)) return '';
+    const cab = `<header class="rc-cab">
+        <p class="rc-etq"><span class="vivo" aria-hidden="true"></span>${r.fase === 'final' ? 'Resultados 29N' : 'Recuento 29N en directo'}</p>
+        <p class="rc-hora">${r.hora ? `Dato de las ${esc(r.hora)}` : ''}${r.fase !== 'final' ? '<span> · se actualiza solo</span>' : ''}</p>
+      </header>`;
+    const cuerpo = `${cab}<div class="rc-hemi">${hemicicloHTML(r)}<p class="rc-mayoria"><b>176</b> mayoría absoluta</p></div>
+      <div class="rc-datos">${recuentoDatosHTML(r, enFlash)}</div>`;
+    return enFlash
+      ? `<section class="slide" aria-label="Recuento del 29N"><div class="carta recuento rc-flash" data-recuento>${cuerpo}</div></section>`
+      : `<section class="recuento" data-recuento aria-label="Recuento del 29N">${cuerpo}</section>`;
+  }
+  // Datos nuevos: el hemiciclo cambia de color escaño a escaño (sin repintar), el resto se rehace
+  function actualizarRecuento() {
+    const r = estado.datos?.recuento;
+    document.querySelectorAll('[data-recuento]').forEach((caja) => {
+      if (!r?.activo) return;
+      const flash = caja.classList.contains('rc-flash');
+      const rep = repartoEscanos(r);
+      caja.querySelectorAll('.rc-svg circle').forEach((c, i) => {
+        const p = rep[i];
+        if (p) { c.style.setProperty('--c', p.color); c.dataset.p = p.siglas; } else { c.style.removeProperty('--c'); delete c.dataset.p; }
+      });
+      const tmp = document.createElement('div');
+      tmp.innerHTML = recuentoHTML(flash);
+      caja.querySelector('.rc-cab').innerHTML = tmp.querySelector('.rc-cab').innerHTML;
+      caja.querySelector('.rc-datos').innerHTML = recuentoDatosHTML(r, flash);
+      marcarPacto();
+      caja.classList.remove('uh-cambia'); void caja.offsetWidth; caja.classList.add('uh-cambia');
+    });
+  }
+  function marcarPacto() {
+    document.querySelectorAll('[data-recuento]').forEach((caja) => {
+      caja.classList.toggle('con-pacto', estado.pacto.size > 0);
+      caja.querySelectorAll('.rc-svg circle').forEach((c) => c.classList.toggle('sel', estado.pacto.has(c.dataset.p)));
+      caja.querySelectorAll('[data-pacto]').forEach((b) => b.setAttribute('aria-pressed', estado.pacto.has(b.dataset.pacto)));
+      const caj = caja.querySelector('.rc-pacto');
+      if (caj) caj.innerHTML = pactoHTML(estado.datos.recuento);
+    });
   }
 
   function cintaHTML() {
@@ -578,6 +690,7 @@
 
     return `<div class="lista">
       ${ultimaHoraHTML(false)}
+      ${recuentoHTML(false)}
       ${cintaHTML()}
       ${diaHTML()}
       ${apertura ? `<div class="apertura">${tarjetaHTML(apertura, true)}${rioHTML()}</div>` : ''}
@@ -605,6 +718,7 @@
         <p>${lista.length} ${lista.length === 1 ? 'noticia' : 'noticias'}${cuenta() && k === cuenta().seccion ? ` · ${esc(cuenta().fuerte)} ${esc(cuenta().resto)}` : ''}</p>
         <button type="button" class="ver-todo" data-filtro="todo">Volver a la portada</button>
       </header>
+      ${recuentoHTML(false)}
       ${primera ? `<div class="rejilla">${tarjetaHTML(primera, true)}${items}</div>` : vacio}
       ${pieHTML()}
     </div>`;
@@ -1290,7 +1404,13 @@
     if (!t) return;
     const d = t.dataset;
 
-    if ('configCookies' in d) {
+    if ('pacto' in d) {
+      if (estado.pacto.has(d.pacto)) estado.pacto.delete(d.pacto); else estado.pacto.add(d.pacto);
+      marcarPacto();
+    } else if ('pactoLimpiar' in d) {
+      estado.pacto.clear();
+      marcarPacto();
+    } else if ('configCookies' in d) {
       // Si el aviso de Google está cargado, se abre aquí mismo; si no, se va a la página de cookies
       if (window.googlefc?.callbackQueue) {
         e.preventDefault();
@@ -1440,6 +1560,13 @@
       // Lo que hace falta repintar: noticias nuevas o actualizadas (la última hora va aparte)
       const firma = (d) => (d.noticias || []).map((n) => n.id + (n.actualizada || '')).join() + JSON.stringify(d.momentos || null);
       const cambiaResto = firma(nuevo) !== firma(estado.datos) || (!cambiaUH && nuevo.actualizado !== estado.datos.actualizado);
+      // Recuento: se cambia solo, sin avisar (o se avisa si acaba de empezar)
+      if (JSON.stringify(nuevo.recuento || null) !== JSON.stringify(estado.datos.recuento || null)) {
+        const habiaR = !!document.querySelector('[data-recuento]');
+        estado.datos.recuento = nuevo.recuento;
+        if (habiaR && nuevo.recuento?.activo) actualizarRecuento();
+        else if (nuevo.recuento?.activo) avisar('Recuento del 29N en directo', 'Ver');
+      }
       if (cambiaUH) {
         const habia = !!estado.datos.ultimaHora;
         estado.datos.ultimaHora = nuevo.ultimaHora;
@@ -1463,11 +1590,87 @@
   // (Más a menudo gastaría mucho del límite diario de peticiones de Cloudflare en una noche con mucha gente.)
   let ultimaComprobacion = Date.now();
   setInterval(() => {
-    const cada = estado.datos?.ultimaHora ? 2 * 60 * 1000 : CADA_CUANTO;
+    const cada = estado.datos?.ultimaHora || estado.datos?.recuento?.activo ? 2 * 60 * 1000 : CADA_CUANTO;
     if (Date.now() - ultimaComprobacion < cada - 1000) return;
     ultimaComprobacion = Date.now();
     comprobarNovedades();
   }, 60 * 1000);
+
+  // ---------- 10 ter. Deslizar a los lados en Flash: cambiar de sección ----------
+  // Dedo hacia la izquierda → la sección siguiente; hacia la derecha → la anterior.
+  // En la Portada (la primera), hacia la derecha abre el menú, que vive a la izquierda.
+  // La página sigue al dedo y, al soltar, sale por ese lado y la nueva entra por el otro.
+  // Es un atajo: lo mismo se hace tocando la barra de secciones o el botón del menú.
+  const ordenSecciones = () => ['todo', ...presentes(), 'guardadas'];
+  let lado = null; // { x, y, eje: null | 'x' | 'y', dx, t }
+  const UMBRAL = 70;
+  main.addEventListener('touchstart', (e) => {
+    lado = null;
+    if (estado.modo !== 'flash' || e.touches.length > 1 || ficha.open || menu.open || recargando) return;
+    const t = e.touches[0];
+    // Desde el mismo borde izquierdo, Safari hace «atrás»: no lo pisamos
+    if (t.clientX < 24 || e.target.closest('.rc-partidos, .tabs, input, textarea')) return;
+    lado = { x: t.clientX, y: t.clientY, eje: null, dx: 0, t: Date.now() };
+  }, { passive: true });
+  main.addEventListener('touchmove', (e) => {
+    if (!lado) return;
+    const t = e.touches[0];
+    const dx = t.clientX - lado.x, dy = t.clientY - lado.y;
+    if (!lado.eje) {
+      if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
+      lado.eje = Math.abs(dx) > Math.abs(dy) * 1.3 ? 'x' : 'y';
+      if (lado.eje === 'x') { tirarDesde = null; tirar.style.cssText = ''; main.classList.add('arrastrando'); }
+    }
+    if (lado.eje !== 'x') return;
+    const lista = ordenSecciones();
+    const i = lista.indexOf(estado.cat);
+    // Al final de la lista (sin más secciones), cuesta más: se nota que no hay nada detrás
+    const tope = (dx < 0 && i === lista.length - 1);
+    lado.dx = tope ? dx * 0.25 : dx;
+    const w = innerWidth;
+    main.style.transform = `translateX(${lado.dx}px) rotate(${lado.dx / w * 2.5}deg)`;
+    main.style.opacity = String(1 - Math.min(0.35, Math.abs(lado.dx) / w * 0.5));
+  }, { passive: true });
+  function soltarLado() {
+    if (!lado || lado.eje !== 'x') { lado = null; return; }
+    const { dx, t } = lado;
+    lado = null;
+    const rapido = Math.abs(dx) / Math.max(1, Date.now() - t) > 0.5 && Math.abs(dx) > 30;
+    const lista = ordenSecciones();
+    const i = lista.indexOf(estado.cat);
+    const destino = dx < 0 ? lista[i + 1] : lista[i - 1];
+    const volver = () => {
+      main.style.transition = 'transform 0.35s var(--muelle), opacity 0.25s';
+      main.style.transform = '';
+      main.style.opacity = '';
+      setTimeout(() => { main.style.transition = ''; main.classList.remove('arrastrando'); }, 360);
+    };
+    if (!(Math.abs(dx) > UMBRAL || rapido)) return volver();
+    if (dx > 0 && i <= 0) { volver(); abrirMenu(); return; }
+    if (!destino) return volver();
+    // Sale por el lado del dedo…
+    const sentido = dx < 0 ? -1 : 1;
+    main.style.transition = 'transform 0.22s ease-in, opacity 0.22s';
+    main.style.transform = `translateX(${sentido * innerWidth * 0.9}px) rotate(${sentido * 3}deg)`;
+    main.style.opacity = '0';
+    setTimeout(() => {
+      estado.cat = destino;
+      pintar();
+      if (destino === 'guardadas') traerGuardadas();
+      if (navigator.vibrate) try { navigator.vibrate(8); } catch (e) { /* nada */ }
+      // …y la nueva entra por el otro con un pequeño rebote
+      main.style.transition = 'none';
+      main.style.transform = `translateX(${-sentido * innerWidth * 0.5}px) rotate(${-sentido * 2}deg)`;
+      main.style.opacity = '0';
+      void main.offsetWidth;
+      main.style.transition = 'transform 0.45s var(--muelle), opacity 0.3s';
+      main.style.transform = '';
+      main.style.opacity = '';
+      setTimeout(() => { main.style.transition = ''; main.classList.remove('arrastrando'); }, 460);
+    }, 220);
+  }
+  main.addEventListener('touchend', soltarLado);
+  main.addEventListener('touchcancel', () => { if (lado?.eje === 'x') { lado.dx = 0; soltarLado(); } else lado = null; });
 
   // ---------- 10 bis. Tirar hacia abajo para actualizar ----------
   // Arriba del todo, si arrastras el dedo hacia abajo aparece una flecha; al soltar pasada la
@@ -1489,7 +1692,7 @@
   }, { passive: true });
   main.addEventListener('touchmove', (e) => {
     if (tirarDesde == null) return;
-    if (main.scrollTop > 0) { tirarDesde = null; tirar.style.cssText = ''; return; }
+    if (main.scrollTop > 0 || lado?.eje === 'x') { tirarDesde = null; tirar.style.cssText = ''; return; }
     tirado = Math.max(0, (e.touches[0].clientY - tirarDesde) * 0.5);
     if (!tirado) { tirar.style.cssText = ''; return; }
     const d = Math.min(tirado, MARCA * 1.4);

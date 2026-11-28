@@ -465,3 +465,9 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--marca); out
 .top-est a:hover { text-decoration: underline; }
 .posts-est a { color: var(--tinta); text-decoration: none; }
 .posts-est a:hover { text-decoration: underline; }
+
+/* Recuento 29N: filas compactas de partidos y participación */
+.tabla-rc { display: grid; gap: 6px; }
+.fila-rc { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.fila-rc input[type="text"] { width: 90px; min-height: 40px; }
+.fila-rc input[type="color"] { width: 40px; height: 40px; padding: 2px; border-radius: 8px; }

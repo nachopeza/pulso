@@ -3,13 +3,15 @@
 // Ajustes que se pueden tocar desde aquí:
 //   cita    → la cuenta atrás de la cabecera (elecciones, un partido, lo que toque)
 //   banners → la publicidad de la web (de momento, solo en el ordenador)
+//   recuento → el bloque de resultados en directo de la noche electoral
 //   comentarios → abrir/cerrar los comentarios y una pausa con fechas (jornada de reflexión)
-import { json, fallo, leerJSON, puede, CATEGORIAS, aleatorio } from '../../../../servidor/comun.js';
+import { json, fallo, leerJSON, puede, CATEGORIAS, aleatorio, limpiarRecuento } from '../../../../servidor/comun.js';
 
 const txt = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
 const dia = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(v || '') && !Number.isNaN(Date.parse(v)) ? v : '');
 
 const LIMPIAR = {
+  recuento: limpiarRecuento,
   cita(v) {
     const c = {
       titulo: txt(v?.titulo, 30),

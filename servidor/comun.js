@@ -480,3 +480,40 @@ export async function enviarEmail(env, { para, asunto, texto: cuerpo, boton, cod
     return false;
   }
 }
+
+// ---------- Recuento en directo (noche electoral) ----------
+// Lo que se ve en el bloque «Recuento» de la web: hemiciclo, escrutado, participación y partidos.
+// Lo rellena el agente (POST /api/agente/recuento) o el panel (Portada → Recuento), siempre con
+// datos del escrutinio provisional del Ministerio del Interior. Se guarda en ajustes 'recuento'.
+const HEX = /^#[0-9a-f]{6}$/i;
+const num = (v, min, max) => { if (v == null || v === '') return null; const n = Number(String(v).replace(',', '.')); return Number.isFinite(n) && n >= min && n <= max ? Math.round(n * 100) / 100 : null; };
+export function limpiarRecuento(v) {
+  const txt = (x, max) => (typeof x === 'string' ? x.trim().slice(0, max) : '');
+  const r = {
+    activo: v?.activo !== false,
+    fase: ['participacion', 'escrutinio', 'final'].includes(v?.fase) ? v.fase : 'participacion',
+    hora: txt(v?.hora, 5),
+    escrutado: num(v?.escrutado, 0, 100) ?? 0,
+    participacion: (Array.isArray(v?.participacion) ? v.participacion : []).slice(0, 4).map((p) => ({
+      hora: txt(p?.hora, 12), pct: num(p?.pct, 0, 100), pct2023: num(p?.pct2023, 0, 100)
+    })).filter((p) => p.hora && p.pct != null),
+    partidos: (Array.isArray(v?.partidos) ? v.partidos : []).slice(0, 30).map((p) => ({
+      siglas: txt(p?.siglas, 16), nombre: txt(p?.nombre, 80),
+      color: HEX.test(p?.color || '') ? p.color.toLowerCase() : '#8a8d96',
+      escanos: num(p?.escanos, 0, 350) ?? 0, votos: num(p?.votos, 0, 100), escanos2023: num(p?.escanos2023, 0, 350)
+    })).filter((p) => p.siglas),
+    fuente: { nombre: txt(v?.fuente?.nombre, 80) || 'Ministerio del Interior (escrutinio provisional)',
+      url: /^https:\/\/\S+$/.test(v?.fuente?.url || '') ? v.fuente.url.slice(0, 300) : 'https://resultados.29neleccionesgenerales.com/' },
+    actualizado: Date.now()
+  };
+  const errores = [];
+  const suma = r.partidos.reduce((s, p) => s + p.escanos, 0);
+  if (suma > 350) errores.push(`Los escaños suman ${suma}: no pueden pasar de 350.`);
+  if (r.hora && !/^\d{1,2}:\d{2}$/.test(r.hora)) errores.push('La hora del dato va como 22:45.');
+  return { valor: r, errores };
+}
+export async function leerRecuento(env) {
+  const f = await env.DB.prepare("SELECT valor FROM ajustes WHERE clave = 'recuento'").first();
+  const r = f?.valor ? JSON.parse(f.valor) : null;
+  return r?.activo ? r : null;
+}

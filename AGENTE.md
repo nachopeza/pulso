@@ -115,6 +115,36 @@ y envíalo con `python3 scripts/enviar.py ultimahora.json`. Sale al instante.
 - Para quitarla antes: `{"ultimaHora": null}`.
 - Los datos, **siempre de fuente oficial** (resultados del Ministerio del Interior) y diciendo el % escrutado.
 
+## Recuento en directo (noche electoral del 29N)
+
+En la web hay un bloque **«Recuento 29N en directo»**: hemiciclo de 350 escaños que se va llenando, % escrutado, escaños por partido frente a 2023, participación y una calculadora para sumar escaños. Se alimenta con `recuento.json`:
+
+```json
+{
+  "recuento": {
+    "activo": true,
+    "fase": "escrutinio",
+    "hora": "22:45",
+    "escrutado": 45.3,
+    "participacion": [{"hora": "14:00", "pct": 38.2}, {"hora": "18:00", "pct": 54.9}],
+    "partidos": [
+      {"siglas": "PP", "nombre": "Partido Popular", "escanos": 140, "votos": 33.8},
+      {"siglas": "PSOE", "nombre": "Partido Socialista Obrero Español", "escanos": 112, "votos": 30.1}
+    ]
+  }
+}
+```
+
+y se envía con `python3 scripts/enviar.py recuento.json`. Sale al instante y a los lectores se les cambia solo.
+
+- **Solo manda lo que cambia.** Lo que no envíes se queda como estaba. Los colores y los escaños de 2023 de cada partido ya están guardados por siglas (PP, PSOE, VOX, SUMAR, ERC, JUNTS, EH BILDU, PNV, BNG, CCa, UPN): usa esas mismas siglas. Un partido nuevo lleva `"color": "#rrggbb"` (su color oficial) y `"escanos2023": 0` o nada.
+- `fase`: `participacion` (antes de las 20:00, solo avances), `escrutinio` (recuento en marcha), `final` (escrutinio al 100 %).
+- `escrutado`: el % de voto escrutado que da el Ministerio. `hora`: la hora del dato del Ministerio, no la tuya.
+- `votos`: % sobre votos válidos, como lo da el Ministerio. `escanos`: los que el Ministerio asigna con ese escrutado.
+- Los escaños tienen que sumar 350 como mucho (el servidor lo comprueba).
+- **Fuente única: el escrutinio provisional oficial del Ministerio del Interior** (https://resultados.29neleccionesgenerales.com/, abre el 29 de noviembre). Nada de sondeos ni de otros medios. Si no puedes leerlo, no inventes: avisa.
+- Avances de participación: a las 14:00 y a las 18:00 (el Ministerio los da sobre las 14:30 y las 18:30).
+
 ## Fotos de Wikimedia Commons
 
 **Busca siempre con el script**, no con curl ni con Python a mano: Commons rechaza (error 403 o respuesta vacía) a quien no se identifica, y desde tu entorno a veces no responde. El script pregunta a pulso, que busca por ti, y si no puede va a Commons identificándose:

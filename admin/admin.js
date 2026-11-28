@@ -837,6 +837,7 @@
         : 'Orden <b>automático</b>: cada noticia pesa según su importancia y va bajando con las horas; si se actualiza, vuelve a subir. Si lo cambias a mano, manda tu orden hasta la próxima edición.'}
         ${d.aMano && pub ? ' <button class="btn btn-fino" type="button" id="orden-auto">Volver al orden automático</button>' : ''}</p>
       <section class="bloque" style="margin-bottom:22px" id="b-ultima"></section>
+      <section class="bloque" style="margin-bottom:22px" id="b-recuento"></section>
       <ul class="lista" id="orden"></ul>
       <section class="bloque" style="margin-top:28px" id="b-cita"></section>`;
     function pintar() {
@@ -873,7 +874,85 @@
       catch (err) { avisar(err.message, true); }
     });
     pintarUltimaHora($('#b-ultima'), d, pub);
+    await pintarRecuento($('#b-recuento'), pub);
     await pintarCita($('#b-cita'), pub);
+  }
+
+  // «Recuento 29N»: el bloque de resultados en directo (hemiciclo, escrutado, partidos, participación).
+  // Normalmente lo rellena el agente con los datos del Ministerio del Interior; aquí se puede corregir
+  // o rellenar a mano. Escaños de 2023: los oficiales (Junta Electoral Central).
+  const PARTIDOS_2023 = [
+    ['PP', 'Partido Popular', '#1d84ce', 137], ['PSOE', 'Partido Socialista Obrero Español', '#e30613', 121],
+    ['VOX', 'Vox', '#63be21', 33], ['SUMAR', 'Sumar', '#e51c55', 31], ['ERC', 'Esquerra Republicana', '#ffb232', 7],
+    ['JUNTS', 'Junts per Catalunya', '#00c3b2', 7], ['EH BILDU', 'EH Bildu', '#b5cf18', 6], ['PNV', 'EAJ-PNV', '#008000', 5],
+    ['BNG', 'Bloque Nacionalista Galego', '#76b3dd', 1], ['CCa', 'Coalición Canaria', '#ffd700', 1], ['UPN', 'Unión del Pueblo Navarro', '#0f3b84', 1]
+  ].map(([siglas, nombre, color, escanos2023]) => ({ siglas, nombre, color, escanos: 0, votos: null, escanos2023 }));
+  async function pintarRecuento(caja, pub) {
+    const { valor: guardado } = await api('admin/ajustes/recuento');
+    const v = guardado || { activo: false, fase: 'participacion', hora: '', escrutado: 0,
+      participacion: [{ hora: '14:00', pct: null, pct2023: null }, { hora: '18:00', pct: null, pct2023: null }, { hora: 'Final', pct: null, pct2023: 66.59 }],
+      partidos: PARTIDOS_2023 };
+    let partidos = (v.partidos || []).map((p) => ({ ...p }));
+    const part = [...(v.participacion || [])];
+    while (part.length < 3) part.push({ hora: ['14:00', '18:00', 'Final'][part.length], pct: null, pct2023: null });
+    const n = (x) => (x == null ? '' : String(x).replace('.', ','));
+    const suma = () => partidos.reduce((a, p) => a + (Number(p.escanos) || 0), 0);
+    function pintar() {
+      caja.innerHTML = `
+      <h2>Recuento 29N</h2>
+      <p class="nota" style="margin-bottom:14px">${guardado?.activo ? `Ahora se ve en la web${guardado.hora ? ` (dato de las ${esc(guardado.hora)})` : ''}. ` : 'Ahora <b>no se ve</b> en la web. '}Lo normal es que lo rellene el agente cada pocos minutos con el escrutinio del Ministerio del Interior; aquí puedes corregirlo o rellenarlo a mano. A los lectores se les actualiza solo.</p>
+      <form id="f-recuento">
+        <fieldset ${pub ? '' : 'disabled'} style="border:0;padding:0;margin:0">
+        <label class="casilla" style="margin-bottom:12px"><input type="checkbox" id="r-activo" ${v.activo ? 'checked' : ''}> <span><b>Que se vea en la web</b> (portada, Flash y sección 29N)</span></label>
+        <div class="dos">
+          <div class="campo"><label for="r-fase">Momento</label><select id="r-fase">
+            <option value="participacion" ${v.fase === 'participacion' ? 'selected' : ''}>Antes de las 20:00 (participación)</option>
+            <option value="escrutinio" ${v.fase === 'escrutinio' ? 'selected' : ''}>Recuento en marcha</option>
+            <option value="final" ${v.fase === 'final' ? 'selected' : ''}>Escrutinio terminado</option></select></div>
+          <div class="dos">
+            <div class="campo"><label for="r-escrutado">Escrutado (%)</label><input id="r-escrutado" type="text" inputmode="decimal" autocomplete="off" value="${n(v.escrutado)}" placeholder="45,3"></div>
+            <div class="campo"><label for="r-hora">Hora del dato</label><input id="r-hora" type="text" inputmode="numeric" autocomplete="off" value="${esc(v.hora || '')}" placeholder="22:45"></div>
+          </div>
+        </div>
+        <h3 style="margin:10px 0 6px">Participación (%)</h3>
+        <div class="tabla-rc">${part.map((p, i) => `<div class="fila-rc">
+          <input type="text" data-part="hora" data-i="${i}" value="${esc(p.hora)}" aria-label="Hora del avance ${i + 1}" style="max-width:90px">
+          <input type="text" inputmode="decimal" data-part="pct" data-i="${i}" value="${n(p.pct)}" placeholder="—" aria-label="Participación ${esc(p.hora)}">
+          <input type="text" inputmode="decimal" data-part="pct2023" data-i="${i}" value="${n(p.pct2023)}" placeholder="2023" aria-label="Participación ${esc(p.hora)} en 2023"></div>`).join('')}</div>
+        <h3 style="margin:14px 0 6px">Partidos <span class="ayuda">escaños suman <b id="r-suma">${suma()}</b> de 350 · % de voto sobre válidos</span></h3>
+        <div class="tabla-rc" id="r-partidos">${partidos.map((p, i) => `<div class="fila-rc">
+          <input type="color" data-k="color" data-i="${i}" value="${esc(p.color)}" aria-label="Color de ${esc(p.siglas)}">
+          <input type="text" data-k="siglas" data-i="${i}" value="${esc(p.siglas)}" aria-label="Siglas" placeholder="Siglas" style="max-width:110px">
+          <input type="text" inputmode="numeric" data-k="escanos" data-i="${i}" value="${n(p.escanos)}" aria-label="Escaños de ${esc(p.siglas)}" placeholder="Escaños">
+          <input type="text" inputmode="decimal" data-k="votos" data-i="${i}" value="${n(p.votos)}" aria-label="% de voto de ${esc(p.siglas)}" placeholder="% voto">
+          <input type="text" inputmode="numeric" data-k="escanos2023" data-i="${i}" value="${n(p.escanos2023)}" aria-label="Escaños de ${esc(p.siglas)} en 2023" placeholder="2023">
+          <button class="btn btn-fino btn-icono" type="button" data-quitar="${i}" aria-label="Quitar ${esc(p.siglas)}">×</button></div>`).join('')}</div>
+        <p class="nota">Columnas: color, siglas, escaños, % de voto, escaños en 2023.</p>
+        <button class="btn btn-fino" type="button" id="r-anadir" style="margin:8px 0 16px">Añadir partido</button>
+        <div><button class="btn btn-principal" type="submit">Guardar recuento</button></div>
+        </fieldset>
+      </form>`;
+    }
+    const leer = () => {
+      caja.querySelectorAll('[data-k]').forEach((el) => { partidos[el.dataset.i][el.dataset.k] = el.value.trim(); });
+      caja.querySelectorAll('[data-part]').forEach((el) => { part[el.dataset.i][el.dataset.part] = el.value.trim(); });
+      Object.assign(v, { activo: $('#r-activo').checked, fase: $('#r-fase').value, escrutado: $('#r-escrutado').value.trim(), hora: $('#r-hora').value.trim() });
+    };
+    pintar();
+    caja.addEventListener('input', (e) => { if (e.target.dataset.k === 'escanos') { leer(); $('#r-suma').textContent = suma(); } });
+    caja.addEventListener('click', (e) => {
+      const q = e.target.closest('[data-quitar]');
+      if (q) { leer(); partidos.splice(Number(q.dataset.quitar), 1); pintar(); }
+      if (e.target.id === 'r-anadir') { leer(); partidos.push({ siglas: '', nombre: '', color: '#8a8d96', escanos: 0, votos: null, escanos2023: null }); pintar(); }
+    });
+    caja.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      leer();
+      const valor = { ...v, participacion: part.filter((p) => p.hora && p.pct !== '' && p.pct != null),
+        partidos: partidos.filter((p) => p.siglas), fuente: v.fuente };
+      try { await api('admin/ajustes/recuento', { metodo: 'PUT', cuerpo: { valor } }); avisar('Recuento guardado'); await pintarRecuento(caja, pub); }
+      catch (err) { avisar(err.message, true); }
+    });
   }
 
   // «Última hora»: el aviso negro y amarillo de arriba del todo (en Flash, la primera tarjeta).

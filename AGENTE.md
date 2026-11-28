@@ -111,7 +111,7 @@ y envíalo con `python3 scripts/enviar.py ultimahora.json`. Sale al instante.
 - `detalle`: hasta 5 líneas cortas (datos, no frases largas). Es opcional.
 - `id`: opcional. Si lo pones, esa noticia sube la primera mientras dure la última hora y el aviso lleva a ella. Tiene que estar **ya publicada** (si es de la edición especial, espera a que salga).
 - `horas`: cuánto se ve (de 1 a 48; 3 si no lo pones). Después se quita sola.
-- **Para ir actualizando** (por ejemplo, el escrutinio), vuelve a enviarla con los datos nuevos: sustituye a la anterior y los lectores la ven cambiar sola en un minuto.
+- **Para ir actualizando** (por ejemplo, el escrutinio), vuelve a enviarla con los datos nuevos: sustituye a la anterior y los lectores la ven cambiar sola en un par de minutos.
 - Para quitarla antes: `{"ultimaHora": null}`.
 - Los datos, **siempre de fuente oficial** (resultados del Ministerio del Interior) y diciendo el % escrutado.
 

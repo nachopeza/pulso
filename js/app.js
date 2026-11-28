@@ -1459,10 +1459,11 @@
       else estado.datos.actualizado = nuevo.actualizado;
     } catch (e) { /* sin conexión: ya lo intentaremos luego */ }
   }
-  // Con una última hora activa se mira cada minuto; si no, cada 5
+  // Con una última hora activa se mira cada 2 minutos; si no, cada 5.
+  // (Más a menudo gastaría mucho del límite diario de peticiones de Cloudflare en una noche con mucha gente.)
   let ultimaComprobacion = Date.now();
   setInterval(() => {
-    const cada = estado.datos?.ultimaHora ? 60 * 1000 : CADA_CUANTO;
+    const cada = estado.datos?.ultimaHora ? 2 * 60 * 1000 : CADA_CUANTO;
     if (Date.now() - ultimaComprobacion < cada - 1000) return;
     ultimaComprobacion = Date.now();
     comprobarNovedades();

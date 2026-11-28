@@ -56,11 +56,15 @@
           <button type="button" class="pc-si" data-pc="si">Aceptar</button>
         </div>
       </div>`;
+    // Mientras está abierto, el resto de la página no se puede tocar ni recorrer con el teclado
+    const resto = [...document.body.children];
+    resto.forEach((el) => { el.inert = true; });
     fondo.addEventListener('click', (e) => {
       const b = e.target.closest('[data-pc]');
       if (!b) return;
       guardar(b.dataset.pc);
       aplicar(b.dataset.pc);
+      resto.forEach((el) => { el.inert = false; });
       fondo.remove();
     });
     document.body.append(fondo);

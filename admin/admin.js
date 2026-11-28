@@ -890,7 +890,7 @@
     caja.innerHTML = `
       <h2>Última hora</h2>
       <p class="nota" style="margin-bottom:14px">${u
-        ? `Ahora está <b>activa</b>: se quita sola en ${quedanTxt}. Si la cambias y guardas, a los lectores se les actualiza sola en un minuto (para ir dando resultados).`
+        ? `Ahora está <b>activa</b>: se quita sola en ${quedanTxt}. Si la cambias y guardas, a los lectores se les actualiza sola en un par de minutos (para ir dando resultados).`
         : 'Ahora <b>no hay ninguna</b>. Para lo que no puede esperar: sale al momento arriba del todo (en el móvil, la primera tarjeta) y se va sola.'}</p>
       <form id="f-ultima">
         <fieldset ${pub ? '' : 'disabled'} style="border:0;padding:0;margin:0">

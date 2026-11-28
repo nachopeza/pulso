@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "description": "Qué peticiones pasan por las funciones del servidor. Los archivos fijos (estilos, código, letras, iconos) no: así no gastan del límite diario de peticiones de Cloudflare. Sus cabeceras de seguridad salen de _headers.",
+  "include": ["/*"],
+  "exclude": [
+    "/css/*", "/js/*", "/fonts/*", "/img/*", "/data/*",
+    "/favicon.svg", "/apple-touch-icon.png", "/manifest.webmanifest", "/ads.txt", "/robots.txt",
+    "/admin/admin.css", "/admin/admin.js"
+  ]
+}

@@ -1303,3 +1303,10 @@ section.ultima-hora { display: grid; gap: 10px; padding: clamp(18px, 3vw, 28px);
    el gesto horizontal lo lleva la web. Mientras arrastras, la página se mueve con el dedo. */
 main.flash { touch-action: pan-y; transform-origin: 50% 80%; }
 main.arrastrando { will-change: transform, opacity; }
+
+/* Flash, primera tarjeta de una sección: su nombre en grande encima de la noticia */
+.carta.primera-sec { grid-template-rows: auto auto minmax(0, 1fr) auto auto; }
+.sec-titulo { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 0;
+  font-size: clamp(30px, 9vw, 44px); font-weight: 850; font-stretch: var(--ancha); line-height: 1; letter-spacing: -0.03em; }
+.sec-titulo span { font-size: 13.5px; font-weight: 650; letter-spacing: 0; font-stretch: 100%; opacity: 0.7; white-space: nowrap; }
+.carta.primera-sec:has(> .foto) { grid-template-rows: auto auto minmax(auto, 1fr) auto auto; }

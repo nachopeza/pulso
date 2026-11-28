@@ -272,11 +272,14 @@
   const gigante = (c) => `<div class="gigante" aria-hidden="true">${CATS[c]}</div>`;
 
   // Una tarjeta del modo Flash
-  function cartaHTML(n, i, total) {
+  // seccion: en la primera tarjeta de una sección, su nombre en grande (así se nota que has cambiado)
+  function cartaHTML(n, i, total, seccion = null) {
     const c = cat(n);
     const puntos = (n.puntos || []).map((p) => `<li>${esc(p)}</li>`).join('');
+    const nombreSec = seccion === 'guardadas' ? 'Guardadas' : CATS[seccion];
     return `<section class="slide" id="s-${esc(n.id)}" aria-label="Noticia ${i + 1} de ${total}">
-      <article class="carta" data-cat="${c}">
+      <article class="carta ${seccion ? 'primera-sec' : ''}" data-cat="${c}">
+        ${seccion ? `<h1 class="sec-titulo">${esc(nombreSec)}<span>${total} ${total === 1 ? 'noticia' : 'noticias'}</span></h1>` : ''}
         <div class="cab">
           <span class="etq"><b>${CATS[c]}</b><span class="hora">${cuando(n)}${n.ejemplo ? ', ejemplo' : ''}</span></span>
           <span class="cont">${i + 1} de ${total}</span>
@@ -355,8 +358,15 @@
       const p = publiHTML('flash');
       return p ? `<section class="slide slide-publi" aria-label="Publicidad"><div class="carta carta-publi">${p}</div></section>` : '';
     };
-    return ultimaHoraHTML(true) + recuentoHTML(true) + portada + lista.map((n, i) => cartaHTML(n, i, lista.length)
-      + ((i + 1) % PUBLI_FLASH === 0 && i < lista.length - 1 ? publi() : '')).join('') + vacio + final + (lista.length ? pie : '');
+    // En la Portada: última hora, recuento, la tarjeta de la fecha y las noticias.
+    // En una sección: directamente la primera noticia con el nombre de la sección (la fecha no cambia
+    // y parecía que no te habías movido); el recuento, si toca (29N), justo después.
+    const enPortada = estado.cat === 'todo';
+    const cartas = lista.map((n, i) => cartaHTML(n, i, lista.length, !enPortada && i === 0 ? estado.cat : null)
+      + (!enPortada && i === 0 ? recuentoHTML(true) : '')
+      + ((i + 1) % PUBLI_FLASH === 0 && i < lista.length - 1 ? publi() : '')).join('');
+    return (enPortada ? ultimaHoraHTML(true) + recuentoHTML(true) + portada : (lista.length ? '' : recuentoHTML(true)))
+      + cartas + vacio + final + (lista.length ? pie : '');
   }
 
   // Metadatos de una noticia: número de fuentes y de titulares comparados

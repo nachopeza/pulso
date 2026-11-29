@@ -493,7 +493,7 @@ const num = (v, min, max) => { if (v == null || v === '') return null; const n =
 // alias: cómo puede escribirlas el Ministerio o el agente; se guardan siempre con las siglas de aquí.
 // El PP va con UPN en Navarra (UPN-PP) y con el PAR en Aragón; Coalición Canaria, como CCa-1ºCAN.
 export const PARTIDOS_29N = [
-  { siglas: 'PP', nombre: 'Partido Popular', color: '#1d84ce', escanos2023: 137, alias: ['UPN-PP', 'PARTIDO POPULAR'] },
+  { siglas: 'PP', nombre: 'Partido Popular', color: '#1d84ce', escanos2023: 137, alias: ['UPN-PP', 'UPN', 'PARTIDO POPULAR'] },
   { siglas: 'PSOE', nombre: 'Partido Socialista Obrero Español', color: '#e30613', escanos2023: 121, alias: ['PSC', 'PSC-PSOE', 'PSOE-PSC'] },
   { siglas: 'VOX', nombre: 'Vox', color: '#63be21', escanos2023: 33, alias: [] },
   { siglas: 'FA', nombre: 'Frente Amplio', color: '#f2552c', escanos2023: null, alias: ['FRENTE AMPLIO', 'SUMAR', 'C-DEM', 'COMUNS'] },
@@ -521,6 +521,35 @@ export const recuentoPorDefecto = () => ({
   partidos: PARTIDOS_29N.map(({ siglas, nombre, color, escanos2023 }) => ({ siglas, nombre, color, escanos: 0, votos: null, escanos2023 }))
 });
 
+// Cada partido conocido (por siglas o alias) se guarda SIEMPRE con las siglas, nombre, color y escaños de
+// 2023 de PARTIDOS_29N (así no se cuela un dato viejo, como «Sumar» con 31); uno desconocido se queda como
+// llega, en gris si no trae color. Si dos entradas son el mismo partido («PP» y «UPN-PP»), se suman.
+export function normalizarPartidos(lista) {
+  const txt = (x, max) => (typeof x === 'string' ? x.trim().slice(0, max) : '');
+  return (Array.isArray(lista) ? lista : []).slice(0, 30).map((p) => {
+    const base = buscarPartido29N(p?.siglas);
+    return {
+      siglas: base?.siglas || txt(p?.siglas, 16), nombre: base?.nombre || txt(p?.nombre, 80),
+      color: base?.color || (HEX.test(p?.color || '') ? p.color.toLowerCase() : '#8a8d96'),
+      escanos: num(p?.escanos, 0, 350) ?? 0, votos: num(p?.votos, 0, 100),
+      escanos2023: base ? base.escanos2023 : num(p?.escanos2023, 0, 350)
+    };
+  }).filter((p) => p.siglas).reduce((acc, p) => {
+    const ya = acc.find((x) => x.siglas === p.siglas);
+    if (!ya) acc.push(p);
+    else { ya.escanos += p.escanos; if (p.votos != null) ya.votos = Math.round(((ya.votos || 0) + p.votos) * 100) / 100; }
+    return acc;
+  }, []);
+}
+// Al leer lo guardado: partidos al día y, si aún no hay ni un escaño ni nada escrutado, es que todavía
+// no ha empezado el recuento (aunque alguien haya marcado «Recuento en marcha» antes de tiempo).
+export function prepararRecuento(r) {
+  if (!r) return r;
+  const partidos = normalizarPartidos(r.partidos);
+  const sinDatos = !partidos.some((p) => p.escanos > 0) && !(r.escrutado > 0);
+  return { ...r, partidos, fase: r.fase !== 'participacion' && sinDatos ? 'participacion' : r.fase };
+}
+
 // antes: lo que había guardado. Sirve para apuntar solas las «Últimas horas» (ver notasAutomaticas).
 export function limpiarRecuento(v, antes = null) {
   const txt = (x, max) => (typeof x === 'string' ? x.trim().slice(0, max) : '');
@@ -532,24 +561,7 @@ export function limpiarRecuento(v, antes = null) {
     participacion: (Array.isArray(v?.participacion) ? v.participacion : []).slice(0, 4).map((p) => ({
       hora: txt(p?.hora, 12), pct: num(p?.pct, 0, 100), pct2023: num(p?.pct2023, 0, 100)
     })).filter((p) => p.hora && p.pct != null),
-    // Cada partido conocido (por siglas o alias) se guarda con sus siglas, nombre, color y escaños de 2023
-    // de PARTIDOS_29N si no vienen; uno desconocido se queda como llega, en gris si no trae color.
-    partidos: (Array.isArray(v?.partidos) ? v.partidos : []).slice(0, 30).map((p) => {
-      const base = buscarPartido29N(p?.siglas);
-      return {
-        siglas: base?.siglas || txt(p?.siglas, 16), nombre: txt(p?.nombre, 80) || base?.nombre || '',
-        color: HEX.test(p?.color || '') ? p.color.toLowerCase() : (base?.color || '#8a8d96'),
-        escanos: num(p?.escanos, 0, 350) ?? 0, votos: num(p?.votos, 0, 100),
-        escanos2023: num(p?.escanos2023, 0, 350) ?? base?.escanos2023 ?? null
-      };
-    }).filter((p) => p.siglas)
-      // Si dos entradas acaban siendo el mismo partido (p. ej. «PP» y «UPN-PP»), se suman
-      .reduce((lista, p) => {
-        const ya = lista.find((x) => x.siglas === p.siglas);
-        if (!ya) lista.push(p);
-        else { ya.escanos += p.escanos; if (p.votos != null) ya.votos = Math.round(((ya.votos || 0) + p.votos) * 100) / 100; }
-        return lista;
-      }, []),
+    partidos: normalizarPartidos(v?.partidos),
     fuente: { nombre: txt(v?.fuente?.nombre, 80) || 'Ministerio del Interior (escrutinio provisional)',
       url: /^https:\/\/\S+$/.test(v?.fuente?.url || '') ? v.fuente.url.slice(0, 300) : 'https://resultados.29neleccionesgenerales.com/' },
     // «Últimas horas»: lo que ha ido pasando en el día, la más nueva primero (máx. 12)
@@ -567,8 +579,9 @@ export function limpiarRecuento(v, antes = null) {
 // Hitos que se apuntan solos al llegar datos nuevos (mismo texto para todos los partidos, sin valorar):
 // un avance de participación, el cierre de los colegios, cada tramo del escrutado y el final.
 const TRAMOS = [10, 25, 50, 75, 90];
-function notasAutomaticas(antes, r) {
-  if (!antes) return [];
+function notasAutomaticas(previo, r) {
+  if (!previo) return [];
+  const antes = prepararRecuento(previo);  // si se marcó «en marcha» sin datos, cuenta como «antes de las 20:00»
   const hora = r.hora || isoMadrid(Date.now()).slice(11, 16);
   const pct = (n) => `${String(n).replace('.', ',')} %`;
   const notas = [];
@@ -587,5 +600,5 @@ function notasAutomaticas(antes, r) {
 export async function leerRecuento(env) {
   const f = await env.DB.prepare("SELECT valor FROM ajustes WHERE clave = 'recuento'").first();
   const r = f?.valor ? JSON.parse(f.valor) : null;
-  return r?.activo ? r : null;
+  return r?.activo ? prepararRecuento(r) : null;
 }

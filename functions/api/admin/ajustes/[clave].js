@@ -5,7 +5,7 @@
 //   banners → la publicidad de la web (de momento, solo en el ordenador)
 //   recuento → el bloque de resultados en directo de la noche electoral
 //   comentarios → abrir/cerrar los comentarios y una pausa con fechas (jornada de reflexión)
-import { json, fallo, leerJSON, puede, CATEGORIAS, aleatorio, limpiarRecuento, recuentoPorDefecto } from '../../../../servidor/comun.js';
+import { json, fallo, leerJSON, puede, CATEGORIAS, aleatorio, limpiarRecuento, recuentoPorDefecto, prepararRecuento } from '../../../../servidor/comun.js';
 
 const txt = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
 const dia = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(v || '') && !Number.isNaN(Date.parse(v)) ? v : '');
@@ -79,7 +79,13 @@ export async function onRequestGet({ env, params }) {
   if (!LIMPIAR[params.clave]) return fallo('Ese ajuste no existe.', 404);
   const f = await env.DB.prepare('SELECT valor FROM ajustes WHERE clave = ?').bind(params.clave).first();
   // El recuento, si aún no hay nada, trae la lista de candidaturas del 29N para rellenar el formulario
-  return json({ valor: f?.valor ? JSON.parse(f.valor) : null, ...(params.clave === 'recuento' && !f?.valor ? { porDefecto: recuentoPorDefecto() } : {}) });
+  let valor = f?.valor ? JSON.parse(f.valor) : null;
+  if (params.clave === 'recuento' && valor) {
+    // Partidos al día y, si faltan candidaturas del 29N en lo guardado, se añaden a cero para poder rellenarlas
+    valor = prepararRecuento(valor);
+    for (const p of recuentoPorDefecto().partidos) if (!valor.partidos.some((x) => x.siglas === p.siglas)) valor.partidos.push(p);
+  }
+  return json({ valor, ...(params.clave === 'recuento' && !f?.valor ? { porDefecto: recuentoPorDefecto() } : {}) });
 }
 
 export async function onRequestPut({ request, env, params, data }) {

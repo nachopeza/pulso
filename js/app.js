@@ -392,7 +392,7 @@
       </div>
       <div class="txt">
         <span class="etq"><b>${CATS[c]}</b><span class="hora">${cuando(n)}</span></span>
-        <h3><a href="#${esc(n.id)}">${esc(n.titular)}</a></h3>
+        <h3><a href="/noticia/${esc(n.id)}">${esc(n.titular)}</a></h3>
         <p class="entr">${esc(n.entradilla)}</p>
         ${sumario}
         ${metaHTML(n)}
@@ -408,7 +408,7 @@
     return `<article class="item ${mini ? 'con-foto' : ''}" data-cat="${c}">
       ${mini}
       <p class="item-meta">${conSeccion ? `<b>${CATS[c]}</b>` : ''}<time datetime="${esc(n.actualizada || n.fecha)}">${cuando(n)}</time></p>
-      <h3><a href="#${esc(n.id)}">${esc(n.titular)}</a></h3>
+      <h3><a href="/noticia/${esc(n.id)}">${esc(n.titular)}</a></h3>
       <p class="item-entr">${esc(n.entradilla)}</p>
     </article>`;
   }
@@ -435,7 +435,7 @@
       const c = cat(n);
       return `<li data-cat="${c}">
         <time datetime="${esc(n.fecha)}">${hora(n.fecha)}</time>
-        <a href="#${esc(n.id)}"><span class="mini">${CATS[c]}</span>${esc(n.titular)}</a>
+        <a href="/noticia/${esc(n.id)}"><span class="mini">${CATS[c]}</span>${esc(n.titular)}</a>
       </li>`;
     }).join('');
     return `<aside class="rio" aria-labelledby="rio-titulo">
@@ -456,7 +456,7 @@
     const contenido = `<p class="uh-etiqueta"><span class="vivo" aria-hidden="true"></span>Última hora<time datetime="${esc(u.desde)}">${hora(u.desde)}</time></p>
         <h2 class="uh-titular">${esc(u.texto)}</h2>
         ${lineas ? `<ul class="uh-detalle">${lineas}</ul>` : ''}
-        ${n ? `<a class="btn uh-leer" href="#${esc(n.id)}">Leer la noticia</a>` : ''}`;
+        ${n ? `<a class="btn uh-leer" href="/noticia/${esc(n.id)}">Leer la noticia</a>` : ''}`;
     return enFlash
       ? `<section class="slide" aria-label="Última hora"><div class="carta ultima-hora">${contenido}<p class="pista">${ICONO_ABAJO}Desliza para el resto</p></div></section>`
       : `<section class="ultima-hora" aria-label="Última hora">${contenido}</section>`;
@@ -687,7 +687,7 @@
 
   function cintaHTML() {
     const items = recientes().slice(0, 6).map((n) =>
-      `<a href="#${esc(n.id)}" data-cat="${cat(n)}"><i aria-hidden="true"></i>${esc(n.titular)}</a>`).join('');
+      `<a href="/noticia/${esc(n.id)}" data-cat="${cat(n)}"><i aria-hidden="true"></i>${esc(n.titular)}</a>`).join('');
     // Se repite dos veces para que el bucle no tenga corte; la copia la ignoran los lectores de pantalla
     return `<section class="cinta" aria-label="Última hora">
       <span class="cinta-titulo"><span class="vivo" aria-hidden="true"></span>Última hora</span>
@@ -1524,6 +1524,14 @@
     const t = e.target.closest('button, a');
     if (!t) return;
     const d = t.dataset;
+    // Los titulares enlazan a la página propia de cada noticia (/noticia/<id>): así Google los sigue
+    // y con Cmd/Ctrl+clic se abren aparte. Con un clic normal, la noticia se abre aquí, en la ficha.
+    const ruta = t.tagName === 'A' && t.getAttribute('href')?.match(/^\/noticia\/([a-z0-9-]+)$/);
+    if (ruta && e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+      e.preventDefault();
+      location.hash = ruta[1];
+      return;
+    }
 
     if ('irRecuento' in d) {
       document.getElementById('s-recuento')?.scrollIntoView({ behavior: suave });

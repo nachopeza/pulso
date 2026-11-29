@@ -50,7 +50,18 @@ export async function onRequestGet({ env, params }) {
     image: foto ? [foto] : [`${sitio}/img/compartir.png`],
     author: { '@type': 'Organization', name: 'pulso', url: sitio },
     publisher: { '@type': 'Organization', name: 'pulso', url: sitio, logo: { '@type': 'ImageObject', url: `${sitio}/apple-touch-icon.png` } },
-    isBasedOn: (d.fuentes || []).map((x) => x.url).filter(Boolean)
+    isBasedOn: (d.fuentes || []).map((x) => x.url).filter(Boolean),
+    isAccessibleForFree: true, url: canonica,
+    keywords: [CATS[c], 'noticias', 'España'].join(', ')
+  };
+  // Migas de pan: pulso → sección del día → noticia (Google las muestra en los resultados)
+  const migas = {
+    '@context': 'https://schema.org', '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'pulso', item: `${sitio}/` },
+      { '@type': 'ListItem', position: 2, name: `Noticias del ${new Date(publicada).toLocaleDateString('es-ES', { day: 'numeric', month: 'long', timeZone: 'Europe/Madrid' })}`, item: `${sitio}/hemeroteca/${diaMadrid(publicada)}` },
+      { '@type': 'ListItem', position: 3, name: f.titular, item: canonica }
+    ]
   };
 
   const cuerpo = `<article class="art">
@@ -82,7 +93,10 @@ export async function onRequestGet({ env, params }) {
 <meta property="article:published_time" content="${isoMadrid(publicada)}">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:site" content="@pulsomedio">
-<script type="application/ld+json">${JSON.stringify(ld).replace(/</g, '\\u003c')}</script>`;
+<meta property="article:section" content="${esc(CATS[c])}">
+${actualizada ? `<meta property="article:modified_time" content="${isoMadrid(actualizada)}">` : ''}
+<script type="application/ld+json">${JSON.stringify(ld).replace(/</g, '\\u003c')}</script>
+<script type="application/ld+json">${JSON.stringify(migas).replace(/</g, '\\u003c')}</script>`;
 
-  return html(pagina({ titulo: `${f.titular} · pulso`, descripcion: d.entradilla || f.titular, canonica, cabeza, cuerpo, sitio }));
+  return html(pagina({ titulo: `${f.titular} | pulso`, descripcion: d.entradilla || f.titular, canonica, cabeza, cuerpo, sitio }));
 }

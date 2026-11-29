@@ -5,3 +5,4 @@ Disallow: /admin/
 Disallow: /api/
 
 Sitemap: https://pulso.com.es/sitemap.xml
+Sitemap: https://pulso.com.es/sitemap-news.xml

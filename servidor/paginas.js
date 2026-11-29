@@ -47,6 +47,7 @@ export function pagina({ titulo, descripcion, canonica, cabeza = '', cuerpo, sit
 <title>${esc(titulo)}</title>
 <meta name="description" content="${esc(descripcion)}">
 <link rel="canonical" href="${esc(canonica)}">
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">
 <meta name="theme-color" content="#1c1d21">
 <meta name="google-adsense-account" content="${ADSENSE}">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">

@@ -572,12 +572,27 @@ export function limpiarRecuento(v, antes = null) {
       .filter((x) => x.texto).slice(0, 12),
     actualizado: Date.now()
   };
-  r.novedades = [...notasAutomaticas(antes, r), ...r.novedades].slice(0, 12);
+  r.novedades = sinRepetidas([...notasAutomaticas(antes, r), ...r.novedades]).slice(0, 12);
   const errores = [];
   const suma = r.partidos.reduce((s, p) => s + p.escanos, 0);
   if (suma > 350) errores.push(`Los escaños suman ${suma}: no pueden pasar de 350.`);
   if (r.hora && !/^\d{1,2}:\d{2}$/.test(r.hora)) errores.push('La hora del dato va como 22:45.');
   return { valor: r, errores };
+}
+// Un mismo avance de participación solo aparece una vez: se queda en su sitio y con su hora
+// (la primera vez que se dio) pero con la cifra más reciente, por si el Ministerio la corrigió.
+function sinRepetidas(lista) {
+  const clave = (t) => (t.match(/^Participación (a las \S+|final)/) || [])[0];
+  const ultimaCifra = {};
+  for (const x of lista) { const k = clave(x.texto); if (k && !(k in ultimaCifra)) ultimaCifra[k] = x.texto; }
+  const vistas = new Set();
+  return lista.slice().reverse().filter((x) => {
+    const k = clave(x.texto);
+    if (!k) return true;
+    if (vistas.has(k)) return false;
+    vistas.add(k); x.texto = ultimaCifra[k];
+    return true;
+  }).reverse();
 }
 // Hitos que se apuntan solos al llegar datos nuevos (mismo texto para todos los partidos, sin valorar):
 // un avance de participación, el cierre de los colegios, cada tramo del escrutado y el final.
@@ -593,7 +608,7 @@ function notasAutomaticas(previo, r) {
   if (r.mesas != null && antes.mesas == null) notas.push({ hora, texto: `Constituidas el ${pct(r.mesas)} de las mesas electorales.` });
   for (const p of r.participacion) {
     const viejo = (antes.participacion || []).find((x) => x.hora === p.hora);
-    if (!viejo || viejo.pct !== p.pct) notas.push({ hora, texto: `Participación${/^\d/.test(p.hora) ? ` a las ${p.hora}` : ` ${p.hora.toLowerCase()}`}: ${pct(p.pct)}${p.pct2023 != null ? ` (en 2023, ${pct(p.pct2023)})` : ''}.` });
+    if (!viejo) notas.push({ hora, texto: `Participación${/^\d/.test(p.hora) ? ` a las ${p.hora}` : ` ${p.hora.toLowerCase()}`}: ${pct(p.pct)}${p.pct2023 != null ? ` (en 2023, ${pct(p.pct2023)})` : ''}.` });
   }
   if ((antes.fase || 'participacion') === 'participacion' && r.fase !== 'participacion') notas.push({ hora, texto: 'Cierran los colegios: empieza el recuento.' });
   const tramo = [...TRAMOS].reverse().find((t) => r.escrutado >= t && (antes.escrutado || 0) < t);

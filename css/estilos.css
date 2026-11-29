@@ -1240,51 +1240,13 @@ section.ultima-hora { display: grid; gap: 10px; padding: clamp(18px, 3vw, 28px);
 }
 .recuento .rc-cab { grid-column: 1 / -1; }
 .rc-cab { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 16px; }
-.rc-etq { display: inline-flex; align-items: center; gap: 10px; background: var(--marca); color: var(--oscuro); font-weight: 800; font-size: 14px; font-stretch: 110%; text-transform: uppercase; letter-spacing: 0.04em; padding: 6px 12px; border-radius: var(--r-s); }
-.rc-etq .vivo { background: var(--oscuro); box-shadow: none; }
 .rc-hora { font-size: 14px; font-weight: 600; color: var(--suave); font-variant-numeric: tabular-nums; }
 .rc-hemi { position: relative; }
 .rc-svg { display: block; width: 100%; height: auto; }
 .rc-svg circle { fill: var(--c, var(--sup-2)); transition: fill 0.5s var(--salida), opacity 0.3s; transition-delay: calc(var(--i) * 2ms), 0s; }
 .con-pacto .rc-svg circle[data-p]:not(.sel) { opacity: 0.22; }
-.rc-mayoria { position: absolute; left: 50%; bottom: 0; translate: -50% 0; text-align: center; font-size: 12px; font-weight: 650; color: var(--suave); line-height: 1.1; }
-.rc-mayoria b { display: block; font-size: clamp(22px, 3vw, 30px); font-weight: 850; font-stretch: var(--ancha); color: var(--tinta); }
 .rc-datos { display: grid; gap: 14px; min-width: 0; }
-.rc-barra { position: relative; height: 34px; border-radius: 999px; background: var(--sup-2); overflow: hidden; }
-.rc-barra i { position: absolute; inset: 0 auto 0 0; background: var(--marca); border-radius: inherit; transition: width 0.8s var(--salida); }
-.rc-barra span { position: relative; display: flex; align-items: center; height: 100%; padding-inline: 14px; font-size: 14px; font-weight: 650; color: var(--oscuro); font-variant-numeric: tabular-nums; }
-.rc-barra b { margin-left: 6px; }
-.rc-espera { font-size: 15px; color: var(--suave); }
-.rc-partidos { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
-.rc-partido {
-  width: 100%; min-height: 46px; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-rows: auto auto; column-gap: 9px; align-items: center;
-  padding: 6px 10px; border: 1.5px solid transparent; border-radius: var(--r-m); background: var(--bg); text-align: left; cursor: pointer; touch-action: manipulation;
-  transition: border-color 0.2s, background 0.2s, transform 0.15s;
-}
-.rc-partido:hover:not(:disabled) { border-color: var(--linea); }
-.rc-partido:active:not(:disabled) { transform: scale(0.98); }
-.rc-partido[aria-pressed="true"] { border-color: var(--c); background: color-mix(in srgb, var(--c) 14%, var(--bg)); }
-.rc-partido:disabled { cursor: default; opacity: 0.7; }
-.rc-partido:focus-visible { outline: 2px solid var(--tinta); outline-offset: 2px; }
-.rc-partido i { grid-row: 1 / 3; width: 10px; height: 26px; border-radius: 3px; background: var(--c); }
-.rc-siglas { font-weight: 800; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.rc-esc { grid-row: 1 / 3; grid-column: 3; display: flex; align-items: baseline; gap: 6px; font-variant-numeric: tabular-nums; }
-.rc-esc b { font-size: 22px; font-weight: 850; font-stretch: 110%; }
-.rc-delta { font-size: 12.5px; font-weight: 700; color: var(--suave); }
-.rc-votos { font-size: 12.5px; color: var(--suave); font-variant-numeric: tabular-nums; }
-.rc-pacto { border-top: 1px solid var(--linea); padding-top: 12px; }
-.rc-pacto-txt { font-size: 15px; line-height: 1.4; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; }
-.rc-pacto-txt span { font-weight: 700; }
-.rc-pacto-txt > b.rc-suma { font-size: 22px; font-weight: 850; font-variant-numeric: tabular-nums; }
-.rc-pacto-txt.llega strong { background: var(--marca); color: var(--oscuro); padding: 1px 6px; border-radius: 4px; }
-.rc-limpiar { margin-left: auto; border: 0; background: none; font-size: 13px; font-weight: 650; color: var(--suave); text-decoration: underline; cursor: pointer; min-height: 32px; }
 .rc-nota { font-size: 12.5px; color: var(--suave); margin-top: 4px; }
-.rc-part h3 { font-size: 14px; font-weight: 800; margin-bottom: 6px; }
-.rc-part ul { list-style: none; padding: 0; margin: 0; display: grid; gap: 4px; }
-.rc-part li { display: flex; gap: 10px; align-items: baseline; font-variant-numeric: tabular-nums; }
-.rc-part li span { width: 64px; color: var(--suave); font-size: 14px; }
-.rc-part li b { font-size: 18px; }
-.rc-part li small { color: var(--suave); font-size: 13px; }
 .rc-fuente { font-size: 12.5px; color: var(--suave); line-height: 1.45; }
 .rc-fuente a { color: inherit; }
 @media (max-width: 760px) {
@@ -1294,9 +1256,6 @@ section.ultima-hora { display: grid; gap: 10px; padding: clamp(18px, 3vw, 28px);
 .carta.recuento { background: var(--sup); color: var(--tinta); grid-template-columns: 1fr; grid-template-rows: auto auto minmax(0, 1fr); gap: 10px; padding: clamp(14px, 3vw, 24px); }
 .rc-flash .rc-hemi { max-width: 420px; width: 100%; justify-self: center; }
 .rc-flash .rc-datos { gap: 10px; align-content: start; overflow: hidden; }
-.rc-flash .rc-partido { min-height: 42px; padding: 4px 8px; }
-.rc-flash .rc-esc b { font-size: 19px; }
-.rc-flash .rc-pacto-txt { font-size: 14px; }
 @media (prefers-reduced-motion: reduce) {
   .rc-svg circle, .rc-barra i { transition: none; }
 }
@@ -1332,7 +1291,6 @@ main.arrastrando { will-change: transform, opacity; }
 .rc-mini-barra { position: relative; display: flex; height: 14px; border-radius: 4px; overflow: hidden; background: rgb(20 20 20 / 0.15); }
 .rc-mini-barra i { background: var(--c, transparent); }
 .rc-mini-barra em { position: absolute; left: calc(176 / 350 * 100%); top: -2px; bottom: -2px; width: 2px; background: var(--oscuro); }
-.rc-fijada { font-size: 12px; font-weight: 750; text-transform: uppercase; letter-spacing: 0.05em; color: var(--suave); border: 1.5px solid var(--linea); border-radius: 999px; padding: 3px 9px; }
 .rc-flash .rc-cab { justify-content: flex-start; }
 .rc-flash .rc-hora { flex-basis: 100%; }
 .rc-previo { display: grid; gap: 16px; align-content: start; min-height: 0; overflow: hidden; }
@@ -1392,3 +1350,119 @@ main.arrastrando { will-change: transform, opacity; }
   .recuento:not(.rc-flash) .rc-previo > *, .recuento:not(.rc-flash) .rc-previo > .rc-2023-caja { grid-column: 1; grid-row: auto; }
 }
 .rc-vacio circle { fill: color-mix(in srgb, var(--suave) 30%, var(--sup)); }
+
+/* ---------- Recuento 29N: rediseño (29 nov) ----------
+   Lo memorable es el hemiciclo coronado por un arco amarillo que se llena con el escrutinio, con el %
+   en grande en su centro. Todo lo demás, sobrio: filas de tabla, no tarjetas; color de partido solo en datos. */
+.recuento { scroll-margin-top: calc(var(--cab) + 12px); }
+.rc-etq { display: inline-flex; align-items: center; gap: 9px; background: var(--marca); color: var(--oscuro); font-weight: 800; font-size: 15px; font-stretch: 112%; padding: 6px 13px 6px 11px; border-radius: 999px; }
+.rc-etq .vivo { background: var(--oscuro); box-shadow: none; }
+.rc-fijada { font-size: 13px; font-weight: 700; color: var(--suave); border: 1.5px solid var(--linea); border-radius: 999px; padding: 4px 10px; }
+.rc-izq { display: grid; gap: 22px; align-content: start; min-width: 0; }
+.rc-hemi { position: relative; }
+.rc-arco-fondo, .rc-arco { fill: none; stroke-width: 3.2; stroke-linecap: round; }
+.rc-arco-fondo { stroke: var(--sup-2); }
+.rc-arco { stroke: var(--marca); stroke-dasharray: 100 100; transition: stroke-dashoffset 1.2s var(--salida); }
+.rc-marca { stroke: var(--tinta); stroke-width: 1.4; stroke-linecap: round; }
+.rc-centro, .rc-mayoria { position: absolute; left: 50%; bottom: 0; translate: -50% 0; text-align: center; line-height: 1; margin: 0; }
+.rc-centro b { display: block; font-size: clamp(30px, 5.2vw, 56px); font-weight: 850; font-stretch: var(--ancha); letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+.rc-centro span, .rc-mayoria { font-size: 13px; font-weight: 650; color: var(--suave); }
+.rc-mayoria b { display: block; font-size: 22px; font-weight: 850; font-stretch: var(--ancha); color: var(--tinta); }
+
+/* Tabla de partidos */
+.rc-tabla-cab, .rc-partido { display: grid; grid-template-columns: 6px minmax(64px, 1.1fr) minmax(0, 2fr) 3.2ch 4.2ch; column-gap: 12px; align-items: center; }
+.rc-tabla-cab { grid-template-columns: minmax(82px, 1.1fr) minmax(0, 2fr) 7.6ch 4.2ch; font-size: 12.5px; font-weight: 650; color: var(--suave); padding: 0 10px 6px; margin: 0; }
+.rc-tabla-cab span:nth-child(2) { text-align: right; grid-column: 3; }
+.rc-tabla-cab span:nth-child(3) { text-align: right; grid-column: 4; font-size: 11.5px; }
+.rc-filas { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--linea); }
+.rc-filas li { border-bottom: 1px solid var(--linea); }
+.rc-partido {
+  width: 100%; min-height: 48px; padding: 6px 10px; border: 0; border-radius: var(--r-s); background: none; color: inherit;
+  text-align: left; cursor: pointer; touch-action: manipulation; transition: background 0.2s;
+}
+.rc-partido:hover:not(:disabled) { background: var(--sup-2); }
+.rc-partido[aria-pressed="true"] { background: color-mix(in srgb, var(--c) 16%, transparent); }
+.rc-partido:disabled { cursor: default; }
+.rc-partido:focus-visible { outline: 2px solid var(--tinta); outline-offset: -2px; }
+.rc-color { width: 6px; height: 28px; border-radius: 3px; background: var(--c); }
+.rc-nom { display: grid; line-height: 1.15; min-width: 0; }
+.rc-nom b { font-weight: 800; font-size: 15.5px; font-stretch: 108%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rc-nom small { font-size: 12.5px; color: var(--suave); font-variant-numeric: tabular-nums; }
+.rc-bar { height: 10px; border-radius: 5px; background: var(--sup-2); overflow: hidden; }
+.rc-bar span { display: block; height: 100%; width: var(--w); background: var(--c); border-radius: inherit; transition: width 0.8s var(--salida); }
+.rc-num { text-align: right; font-size: 24px; font-weight: 850; font-stretch: var(--ancha); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.rc-delta { text-align: right; font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--suave); }
+.rc-delta.sube, .rc-delta.baja { color: var(--tinta); }
+.rc-delta.nuevo { opacity: 0.5; }
+
+/* Calculadora */
+.rc-pacto h3, .rc-part h3 { font-size: 15px; font-weight: 800; margin-bottom: 10px; }
+.rc-pbar { position: relative; display: flex; height: 22px; border-radius: 6px; background: var(--sup-2); overflow: hidden; }
+.rc-pbar i { background: var(--c); transition: width 0.5s var(--salida); }
+.rc-pbar i + i { box-shadow: inset 2px 0 0 var(--sup); }
+.rc-pbar em { position: absolute; top: -3px; bottom: -3px; left: calc(176 / 350 * 100%); width: 2px; background: var(--tinta); }
+.rc-pbar-escala { position: relative; height: 16px; font-size: 11.5px; color: var(--suave); font-variant-numeric: tabular-nums; margin-top: 3px; }
+.rc-pbar-escala span { position: absolute; }
+.rc-pbar-escala span:nth-child(1) { left: 0; }
+.rc-pbar-escala span:nth-child(2) { left: calc(176 / 350 * 100%); translate: -50% 0; font-weight: 750; color: var(--tinta); }
+.rc-pbar-escala span:nth-child(3) { right: 0; }
+.rc-pacto-txt { font-size: 15px; line-height: 1.45; margin-top: 8px; }
+.rc-pacto-quien { font-weight: 750; }
+.rc-suma { font-size: 20px; font-weight: 850; font-variant-numeric: tabular-nums; }
+.rc-llega { display: inline-block; background: var(--marca); color: var(--oscuro); padding: 1px 8px; border-radius: 4px; }
+.rc-limpiar { border: 0; background: none; padding: 0 0 0 6px; font: inherit; font-size: 13.5px; font-weight: 650; color: var(--suave); text-decoration: underline; cursor: pointer; min-height: 32px; }
+
+/* Participación: 2026 en tinta, 2023 en gris debajo */
+.rc-part ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.rc-part li { display: grid; grid-template-columns: 48px minmax(0, 1fr) auto auto; gap: 10px; align-items: center; font-variant-numeric: tabular-nums; }
+.rc-part-h { font-size: 14px; color: var(--suave); font-weight: 650; }
+.rc-part-b { display: grid; gap: 3px; }
+.rc-part-b i { display: block; height: 8px; border-radius: 4px; background: var(--tinta); }
+.rc-part-b i.ant { height: 4px; background: var(--suave); opacity: 0.45; }
+.rc-part li b { font-size: 17px; font-weight: 850; }
+.rc-part li small { font-size: 12.5px; color: var(--suave); min-width: 9ch; }
+
+/* Lista (ordenador): hemiciclo y calculadora a la izquierda; tabla, últimas horas y participación a la derecha */
+.recuento:has(.rc-izq) { grid-template-columns: minmax(0, 11fr) minmax(0, 10fr); column-gap: clamp(24px, 4vw, 56px); row-gap: 18px; }
+.recuento .rc-datos { gap: 26px; }
+@media (max-width: 760px) {
+  .recuento:has(.rc-izq) { grid-template-columns: 1fr; }
+}
+
+/* Flash: tarjeta compacta. Orden: cabecera, hemiciclo, tabla, calculadora */
+.rc-flash .rc-izq { display: contents; }
+.rc-flash .rc-hemi { order: 1; max-width: 360px; width: 100%; justify-self: center; }
+.rc-flash .rc-datos { order: 2; gap: 0; overflow: hidden; }
+.rc-flash .rc-pacto { order: 3; }
+.rc-flash .rc-pacto h3 { display: none; }
+.rc-flash .rc-centro b { font-size: 34px; }
+.rc-flash .rc-partido { min-height: 38px; padding: 3px 8px; }
+.rc-flash .rc-num { font-size: 19px; }
+.rc-flash .rc-nom b { font-size: 14.5px; }
+.rc-flash .rc-tabla-cab { padding-bottom: 4px; }
+.rc-flash .rc-pbar { height: 16px; }
+.rc-flash .rc-pacto-txt { font-size: 13.5px; margin-top: 4px; }
+.rc-flash .rc-pacto-txt .rc-suma { font-size: 17px; }
+.rc-flash .rc-nota { display: none; }
+.rc-flash .rc-fuente { margin-top: 8px; }
+/* Ajustes: el % cabe en el hueco del hemiciclo (se mide con el ancho del propio hemiciclo) */
+.rc-hemi { container-type: inline-size; }
+.rc-centro { bottom: 1.5cqw; }
+.rc-centro b { font-size: 10.5cqw; }
+.rc-centro span { font-size: max(12px, 2.6cqw); }
+.rc-extra { display: grid; gap: 22px; }
+.rc-tabla-cab { grid-template-columns: minmax(82px, 1.1fr) minmax(0, 2fr) 7.6ch 5ch; }
+.rc-partido { grid-template-columns: 6px minmax(64px, 1.1fr) minmax(0, 2fr) 3.2ch 5ch; }
+/* Flash: filas en su sitio y nombres completos */
+.carta.rc-flash:has(.rc-izq) { grid-template-rows: auto auto minmax(0, 1fr) auto; gap: 10px; }
+.rc-flash .rc-partido { grid-template-columns: 5px minmax(88px, 1.3fr) minmax(0, 1.4fr) 3.2ch 4.4ch; column-gap: 9px; }
+.rc-flash .rc-tabla-cab { grid-template-columns: minmax(102px, 1.3fr) minmax(0, 1.4fr) 7ch 4.4ch; column-gap: 9px; }
+.rc-flash .rc-hemi { max-width: 330px; }
+.rc-flash .rc-pbar-escala { margin-bottom: 0; }
+.rc-centro b { font-size: 9cqw; }
+.rc-tabla-cab span { white-space: nowrap; }
+.carta.rc-flash:has(.rc-izq) { grid-template-rows: auto auto auto auto; align-content: start; }
+.rc-flash .rc-pacto { padding-top: 4px; }
+.rc-flash .rc-centro b { font-size: 9cqw; }
+.rc-flash .rc-partido { grid-template-columns: 5px minmax(88px, 1.3fr) minmax(0, 1.2fr) 3.2ch 6.4ch; }
+.rc-flash .rc-tabla-cab { grid-template-columns: minmax(102px, 1.3fr) minmax(0, 1.2fr) 7ch 6.4ch; font-size: 12px; }

@@ -472,7 +472,7 @@
   estado.pacto = new Set();
   // Posiciones de los 350 escaños: 12 filas en semicírculo; se llenan de izquierda a derecha
   const ESCANOS = (() => {
-    const filas = 12, r0 = 0.38, total = 350;
+    const filas = 11, r0 = 0.47, total = 350;
     const radios = Array.from({ length: filas }, (_, i) => r0 + (1 - r0) * i / (filas - 1));
     const sumaR = radios.reduce((a, b) => a + b, 0);
     const porFila = radios.map((r) => Math.round(total * r / sumaR));
@@ -493,22 +493,31 @@
     for (const p of partidosOrden(r)) for (let i = 0; i < p.escanos; i++) lista.push(p);
     return ESCANOS.map((_, i) => lista[i] || null);
   }
-  function hemicicloHTML(r, clase = '', etiqueta = 'Hemiciclo del Congreso: 350 escaños') {
+  // El hemiciclo. Con «escrutado», lleva encima un arco amarillo que se llena según avanza el recuento
+  // y una marca en el centro: el escaño 176, la mitad más uno.
+  function hemicicloHTML(r, clase = '', etiqueta = 'Hemiciclo del Congreso: 350 escaños', escrutado = null) {
     const rep = repartoEscanos(r);
-    return `<svg class="rc-svg ${clase}" viewBox="0 0 200 104" role="img" aria-label="${esc(etiqueta)}">${ESCANOS.map((e, i) => {
+    const arco = escrutado == null ? '' : `<path class="rc-arco-fondo" d="M -1 100 A 101 101 0 0 1 201 100" pathLength="100"></path>
+      <path class="rc-arco" d="M -1 100 A 101 101 0 0 1 201 100" pathLength="100" style="stroke-dashoffset:${100 - Math.min(100, escrutado)}"></path>
+      <line class="rc-marca" x1="100" y1="-6" x2="100" y2="4"></line>`;
+    return `<svg class="rc-svg ${clase}" viewBox="-6 -8 212 113" role="img" aria-label="${esc(etiqueta)}">${arco}${ESCANOS.map((e, i) => {
       const p = rep[i];
-      return `<circle cx="${e.x.toFixed(2)}" cy="${e.y.toFixed(2)}" r="2.55" style="--i:${i}${p ? `;--c:${p.color}` : ''}"${p ? ` data-p="${esc(p.siglas)}"` : ''}></circle>`;
+      return `<circle cx="${e.x.toFixed(2)}" cy="${e.y.toFixed(2)}" r="2.3" style="--i:${i}${p ? `;--c:${p.color}` : ''}"${p ? ` data-p="${esc(p.siglas)}"` : ''}></circle>`;
     }).join('')}</svg>`;
   }
+  // Calculadora: una barra de 350 escaños con la marca de 176 que se llena con los partidos que tocas
   function pactoHTML(r) {
     const sel = partidosOrden(r).filter((p) => estado.pacto.has(p.siglas));
-    if (!sel.length) return '<p class="rc-pacto-txt">Toca partidos para sumar sus escaños. Hacen falta <b>176</b> para la mayoría absoluta.</p>';
     const suma = sel.reduce((s, p) => s + p.escanos, 0);
     const llega = suma >= 176;
-    return `<p class="rc-pacto-txt ${llega ? 'llega' : ''}"><span>${sel.map((p) => esc(p.siglas)).join(' + ')}</span>
-      <b class="rc-suma">${suma}</b> ${llega ? 'escaños: <strong>mayoría absoluta</strong>' : `escaños: faltan <strong>${176 - suma}</strong> para 176`}
-      <button type="button" class="rc-limpiar" data-pacto-limpiar>Borrar</button></p>
-      <p class="rc-nota">Es una suma, no un pacto: nadie lo ha anunciado.</p>`;
+    const barra = `<div class="rc-pbar" aria-hidden="true">${sel.map((p) => `<i style="--c:${p.color};width:${p.escanos / 3.5}%"></i>`).join('')}<em></em></div>`;
+    const texto = !sel.length
+      ? '<p class="rc-pacto-txt">Toca los partidos de la lista para sumar sus escaños.</p>'
+      : `<p class="rc-pacto-txt"><span class="rc-pacto-quien">${sel.map((p) => esc(p.siglas)).join(' + ')}</span> suman <b class="rc-suma">${suma}</b>.
+        ${llega ? '<strong class="rc-llega">Tendrían mayoría absoluta</strong>' : `Les faltan <strong>${176 - suma}</strong> para la mayoría absoluta.`}
+        <button type="button" class="rc-limpiar" data-pacto-limpiar>Borrar</button></p>
+        <p class="rc-nota">Es una suma, no un pacto anunciado.</p>`;
+    return `<h3>¿Quién suma 176?</h3>${barra}<div class="rc-pbar-escala" aria-hidden="true"><span>0</span><span>176</span><span>350</span></div>${texto}`;
   }
   const conResultados = (r) => r.fase !== 'participacion' && (r.partidos || []).some((p) => p.escanos > 0);
   // «Últimas horas»: lo que ha ido pasando (se apunta solo en el servidor al llegar datos, o a mano en el panel)
@@ -529,26 +538,38 @@
         ${part.length > 1 ? `<ul>${part.slice(0, -1).reverse().map((x) => `<li><span>${esc(x.hora)}</span><b>${pctTxt(x.pct)}</b>${x.pct2023 != null ? `<small>2023: ${pctTxt(x.pct2023)}</small>` : ''}</li>`).join('')}</ul>` : ''}
       </div>`;
   }
+  // La tabla de partidos: color, siglas y % de voto, barra de escaños (frente al que más tiene),
+  // escaños en grande y el cambio desde 2023 (solo si es la misma candidatura). Cada fila se toca para sumar.
   function recuentoDatosHTML(r, enFlash) {
     const partidos = partidosOrden(r).filter((p) => p.escanos > 0 || p.votos);
-    const conEscanos = partidos.filter((p) => p.escanos > 0);
-    const filas = (enFlash ? conEscanos.slice(0, 6) : partidos.slice(0, 16)).map((p) => {
-      const d = p.escanos2023 == null ? '' : p.escanos - p.escanos2023;
-      const delta = d === '' ? '' : `<span class="rc-delta ${d > 0 ? 'sube' : d < 0 ? 'baja' : ''}">${d > 0 ? `+${d}` : d < 0 ? `−${-d}` : '='}</span>`;
-      return `<li><button type="button" class="rc-partido" data-pacto="${esc(p.siglas)}" aria-pressed="${estado.pacto.has(p.siglas)}" style="--c:${p.color}" ${p.escanos ? '' : 'disabled'}>
-        <i aria-hidden="true"></i><span class="rc-siglas">${esc(p.siglas)}</span>
-        <span class="rc-esc"><b>${p.escanos}</b>${delta}</span>
-        <span class="rc-votos">${p.votos == null ? '' : pctTxt(p.votos)}</span>
+    const max = Math.max(1, ...partidos.map((p) => p.escanos));
+    const filas = (enFlash ? partidos.filter((p) => p.escanos > 0).slice(0, 6) : partidos.slice(0, 16)).map((p) => {
+      const d = p.escanos2023 == null ? null : p.escanos - p.escanos2023;
+      const delta = d == null ? '<span class="rc-delta nuevo" title="No se presentaba igual en 2023">—</span>'
+        : `<span class="rc-delta ${d > 0 ? 'sube' : d < 0 ? 'baja' : ''}">${d > 0 ? `+${d}` : d < 0 ? `−${-d}` : '='}</span>`;
+      return `<li><button type="button" class="rc-partido" data-pacto="${esc(p.siglas)}" aria-pressed="${estado.pacto.has(p.siglas)}" style="--c:${p.color};--w:${(p.escanos / max * 100).toFixed(1)}%" ${p.escanos ? '' : 'disabled'}>
+        <i class="rc-color" aria-hidden="true"></i>
+        <span class="rc-nom"><b>${esc(p.siglas)}</b><small>${p.votos == null ? '' : pctTxt(p.votos)}</small></span>
+        <span class="rc-bar" aria-hidden="true"><span></span></span>
+        <b class="rc-num">${p.escanos}<span class="oculto"> escaños</span></b>
+        ${delta}
       </button></li>`;
     }).join('');
-    return `<div class="rc-barra" role="progressbar" aria-label="Voto escrutado" aria-valuenow="${r.escrutado}" aria-valuemin="0" aria-valuemax="100">
-        <i style="width:${Math.min(100, r.escrutado)}%"></i><span>Escrutado <b>${pctTxt(r.escrutado)}</b></span></div>
-      ${filas ? `<ul class="rc-partidos" aria-label="Escaños por partido. Toca para sumar">${filas}</ul>` : ''}
-      ${conEscanos.length ? `<div class="rc-pacto" aria-live="polite">${pactoHTML(r)}</div>` : ''}
-      ${novedadesHTML(r, enFlash ? 1 : 6)}
-      ${!enFlash && (r.participacion || []).length ? `<div class="rc-part"><h3>Participación</h3><ul>${r.participacion.map((x) => `<li><span>${esc(x.hora)}</span><b>${pctTxt(x.pct)}</b>${x.pct2023 != null ? `<small>En 2023: ${pctTxt(x.pct2023)}</small>` : ''}</li>`).join('')}</ul></div>` : ''}
-      <p class="rc-fuente">Fuente: <a href="${enlace(r.fuente?.url) || '#'}" target="_blank" rel="noopener">${esc(r.fuente?.nombre || 'Ministerio del Interior')}</a>${r.fase === 'final' ? '' : '. Escrutinio provisional: puede cambiar'}${enFlash ? '' : '. Escaños de 2023: los oficiales de la Junta Electoral Central, solo cuando es la misma candidatura (Frente Amplio, Podemos y Compromís iban juntos en Sumar)'}.</p>`;
+    return `${filas ? `<div class="rc-tabla">
+        <p class="rc-tabla-cab" aria-hidden="true"><span>Partido</span><span>Escaños</span><span>vs. 2023</span></p>
+        <ul class="rc-filas" aria-label="Escaños por partido. Toca uno para sumarlo">${filas}</ul></div>` : ''}
+      <p class="rc-fuente">Fuente: <a href="${enlace(r.fuente?.url) || '#'}" target="_blank" rel="noopener">Ministerio del Interior</a>${r.fase === 'final' ? '' : ', escrutinio provisional: puede cambiar'}.${enFlash ? '' : ' El cambio desde 2023 solo se da cuando es la misma candidatura (Frente Amplio, Podemos y Compromís iban juntos en Sumar).'}</p>`;
   }
+  // Columna izquierda en el ordenador, debajo de la calculadora: últimas horas y participación
+  function recuentoExtraHTML(r) {
+    const part = (r.participacion || []);
+    return `${novedadesHTML(r, 5)}
+      ${part.length ? `<div class="rc-part"><h3>Participación</h3><ul>${part.map((x) => `<li>
+          <span class="rc-part-h">${esc(x.hora)}</span>
+          <span class="rc-part-b" aria-hidden="true"><i style="width:${x.pct}%"></i>${x.pct2023 != null ? `<i class="ant" style="width:${x.pct2023}%"></i>` : ''}</span>
+          <b>${pctTxt(x.pct)}</b>${x.pct2023 != null ? `<small>2023: ${pctTxt(x.pct2023)}</small>` : '<small></small>'}</li>`).join('')}</ul></div>` : ''}`;
+  }
+  const centroHTML = (r) => `<b>${pctTxt(r.escrutado)}</b><span>${r.fase === 'final' ? 'escrutado, final' : 'escrutado'}</span>`;
   // Antes de los resultados, para que el bloque no esté vacío: el hemiciclo en gris (350 escaños por
   // repartir; con los colores de 2023 parecía que ya había resultado), las cifras clave del 29N y la
   // agenda del día. Fuentes: BOE de 3/11/2026 (534 candidaturas al Congreso) y Ministerio (61.033 mesas).
@@ -577,7 +598,7 @@
     const cab = `<header class="rc-cab">
         <p class="rc-etq"><span class="vivo" aria-hidden="true"></span>${r.fase === 'final' ? 'Resultados 29N' : '29N en directo'}</p>
         ${enFlash ? '<span class="rc-fijada">Fijada</span>' : ''}
-        <p class="rc-hora">${r.hora ? `Dato de las ${esc(r.hora)}` : ''}${r.fase !== 'final' ? `<span>${r.hora ? ' · ' : ''}se actualiza solo</span>` : ''}</p>
+        <p class="rc-hora">${r.hora ? `Datos de las ${esc(r.hora)}.` : ''}${r.fase !== 'final' ? ' Se actualiza solo.' : ''}</p>
       </header>`;
     if (!conResultados(r)) {
       const hayPart = (r.participacion || []).length;
@@ -588,7 +609,11 @@
           <p class="rc-fuente">Desde las 20:00, el escrutinio del <a href="${enlace(r.fuente?.url) || '#'}" target="_blank" rel="noopener">Ministerio del Interior</a> en directo: el hemiciclo se llenará escaño a escaño.</p>
         </div>`;
     }
-    return `${cab}<div class="rc-hemi">${hemicicloHTML(r)}<p class="rc-mayoria"><b>176</b> mayoría absoluta</p></div>
+    return `${cab}<div class="rc-izq">
+        <div class="rc-hemi">${hemicicloHTML(r, '', 'Hemiciclo del Congreso con los escaños de cada partido', r.escrutado)}<p class="rc-centro">${centroHTML(r)}</p></div>
+        ${(r.partidos || []).some((p) => p.escanos > 0) ? `<div class="rc-pacto" aria-live="polite">${pactoHTML(r)}</div>` : ''}
+        ${enFlash ? '' : `<div class="rc-extra">${recuentoExtraHTML(r)}</div>`}
+      </div>
       <div class="rc-datos">${recuentoDatosHTML(r, enFlash)}</div>`;
   }
   // En Flash: una tarjeta propia, fijada justo después de la de la fecha. En Lista: arriba de la portada.
@@ -632,10 +657,16 @@
           const p = rep[i];
           if (p) { c.style.setProperty('--c', p.color); c.dataset.p = p.siglas; } else { c.style.removeProperty('--c'); delete c.dataset.p; }
         });
+        const arco = svg.querySelector('.rc-arco');
+        if (arco) arco.style.strokeDashoffset = 100 - Math.min(100, r.escrutado);
+        const centro = caja.querySelector('.rc-centro');
+        if (centro) centro.innerHTML = centroHTML(r);
         const tmp = document.createElement('div');
         tmp.innerHTML = recuentoInterior(r, flash);
         caja.querySelector('.rc-cab').innerHTML = tmp.querySelector('.rc-cab').innerHTML;
         caja.querySelector('.rc-datos').innerHTML = recuentoDatosHTML(r, flash);
+        const extra = caja.querySelector('.rc-extra');
+        if (extra) extra.innerHTML = recuentoExtraHTML(r);
       } else {
         caja.innerHTML = recuentoInterior(r, flash);
       }

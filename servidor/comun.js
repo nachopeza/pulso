@@ -547,7 +547,7 @@ export function prepararRecuento(r) {
   if (!r) return r;
   const partidos = normalizarPartidos(r.partidos);
   const sinDatos = !partidos.some((p) => p.escanos > 0) && !(r.escrutado > 0);
-  return { ...r, partidos, fase: r.fase !== 'participacion' && sinDatos ? 'participacion' : r.fase };
+  return { ...r, partidos, novedades: sinRepetidas(r.novedades || []), fase: r.fase !== 'participacion' && sinDatos ? 'participacion' : r.fase };
 }
 
 // antes: lo que había guardado. Sirve para apuntar solas las «Últimas horas» (ver notasAutomaticas).

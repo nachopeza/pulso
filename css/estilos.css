@@ -1494,3 +1494,26 @@ main.arrastrando { will-change: transform, opacity; }
 .rc-flash .rc-agenda h3::after { content: ' (lo que queda)'; font-weight: 600; color: var(--suave); }
 .rc-flash .rc-previo:has(.rc-part-grande) { gap: 10px; }
 .rc-flash .rc-part-grande .rc-comp { margin-top: 6px; }
+
+/* «Últimas horas», más limpias: hora y texto en filas, sin círculos; la más reciente resalta */
+.rc-novedades h3::before { display: none; }
+.rc-novedades ol { border-left: 0; margin: 0; display: grid; gap: 0; border-top: 1px solid var(--linea); }
+.rc-novedades li { grid-template-columns: 3.4em minmax(0, 1fr); gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--linea); font-size: 15px; color: var(--suave); }
+.rc-novedades li::before { display: none; }
+.rc-novedades li:first-child { color: var(--tinta); font-weight: 600; }
+.rc-novedades li:first-child time { color: var(--tinta); }
+.rc-novedades time { font-size: 14px; }
+
+/* Tabla: el nombre del partido nunca se corta; la barra cede sitio */
+.rc-partido { grid-template-columns: 6px minmax(7.4em, 1.2fr) minmax(36px, 1.6fr) 3.2ch 5ch; }
+.rc-tabla-cab { grid-template-columns: minmax(calc(7.4em + 18px), 1.2fr) minmax(36px, 1.6fr) 7.6ch 5ch; }
+/* Hasta 980 px (tabletas, portátiles pequeños): una sola columna, el hemiciclo centrado */
+@media (max-width: 980px) {
+  .recuento:has(.rc-izq) { grid-template-columns: 1fr; }
+  .recuento .rc-izq { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 32px; align-items: start; }
+  .recuento .rc-izq > .rc-hemi { grid-column: 1 / -1; max-width: 560px; width: 100%; justify-self: center; }
+}
+@media (max-width: 640px) {
+  .recuento .rc-izq { grid-template-columns: 1fr; }
+}
+.rc-centro b, .rc-flash .rc-centro b { font-size: 8.4cqw; }

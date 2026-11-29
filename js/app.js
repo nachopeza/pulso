@@ -524,7 +524,7 @@
   function novedadesHTML(r, cuantas, sinParticipacion = false) {
     const n = (r.novedades || []).filter((x) => !sinParticipacion || !/^Participación/.test(x.texto)).slice(0, cuantas);
     return n.length ? `<div class="rc-novedades"><h3>Últimas horas</h3><ol>${n.map((x) =>
-      `<li>${x.hora ? `<time>${esc(x.hora)}</time>` : ''}<span>${esc(x.texto)}</span></li>`).join('')}</ol></div>` : '';
+      `<li><time>${esc(x.hora || '')}</time><span>${esc(x.texto)}</span></li>`).join('')}</ol></div>` : '';
   }
   // Participación: el último avance en grande y los anteriores debajo
   function participacionHTML(r) {
@@ -567,13 +567,14 @@
   // Columna izquierda en el ordenador, debajo de la calculadora: últimas horas y participación
   function recuentoExtraHTML(r) {
     const part = (r.participacion || []);
-    return `${novedadesHTML(r, 5)}
+    return `${novedadesHTML(r, 4, part.length > 0)}
       ${part.length ? `<div class="rc-part"><h3>Participación</h3><ul>${part.map((x) => `<li>
           <span class="rc-part-h">${esc(x.hora)}</span>
           <span class="rc-part-b" aria-hidden="true"><i style="width:${x.pct}%"></i>${x.pct2023 != null ? `<i class="ant" style="width:${x.pct2023}%"></i>` : ''}</span>
           <b>${pctTxt(x.pct)}</b>${x.pct2023 != null ? `<small>2023: ${pctTxt(x.pct2023)}</small>` : '<small></small>'}</li>`).join('')}</ul></div>` : ''}`;
   }
-  const centroHTML = (r) => `<b>${pctTxt(r.escrutado)}</b><span>${r.fase === 'final' ? 'escrutado, final' : 'escrutado'}</span>`;
+  const UN_DECIMAL = new Intl.NumberFormat('es-ES', { maximumFractionDigits: 1 });
+  const centroHTML = (r) => `<b>${UN_DECIMAL.format(r.escrutado)} %</b><span>${r.fase === 'final' ? 'escrutado, final' : 'escrutado'}</span>`;
   // Antes de los resultados, para que el bloque no esté vacío: el hemiciclo en gris (350 escaños por
   // repartir; con los colores de 2023 parecía que ya había resultado), las cifras clave del 29N y la
   // agenda del día. Fuentes: BOE de 3/11/2026 (534 candidaturas al Congreso) y Ministerio (61.033 mesas).
@@ -610,7 +611,7 @@
       const hayPart = (r.participacion || []).length;
       return `${cab}<div class="rc-previo">
           ${hayPart ? participacionHTML(r) : ''}
-          ${novedadesHTML(r, enFlash ? 2 : 6, hayPart && enFlash)}
+          ${novedadesHTML(r, enFlash ? 2 : 5, hayPart)}
           ${previoHTML(enFlash, hayPart && enFlash)}
           <p class="rc-fuente">Desde las 20:00, el escrutinio del <a href="${enlace(r.fuente?.url) || '#'}" target="_blank" rel="noopener">Ministerio del Interior</a> en directo: el hemiciclo se llenará escaño a escaño.</p>
         </div>`;

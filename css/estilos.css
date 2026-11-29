@@ -1466,3 +1466,31 @@ main.arrastrando { will-change: transform, opacity; }
 .rc-flash .rc-centro b { font-size: 9cqw; }
 .rc-flash .rc-partido { grid-template-columns: 5px minmax(88px, 1.3fr) minmax(0, 1.2fr) 3.2ch 6.4ch; }
 .rc-flash .rc-tabla-cab { grid-template-columns: minmax(102px, 1.3fr) minmax(0, 1.2fr) 7ch 6.4ch; font-size: 12px; }
+
+/* Portada Flash: el resumen del momento nunca se monta sobre «Desliza para ver…».
+   Se recorta en su fila y ajustarCartas quita los puntos que no caben (siguen en las tarjetas). */
+.carta.portada .momentos { min-height: 0; overflow: hidden; }
+.carta.portada .momentos.sin-lista ul, .carta.portada .momentos.sin-lista .vacio-txt { display: none; }
+.carta.portada .pista { position: relative; z-index: 1; background: var(--sup); padding-top: 4px; }
+
+/* Participación: barras 2026 frente a 2023 (de 0 a 100 %) */
+.rc-comp { display: grid; gap: 6px; margin-top: 10px; }
+.rc-comp p { display: grid; grid-template-columns: 4.2ch minmax(0, 1fr) 8ch; gap: 10px; align-items: center; font-variant-numeric: tabular-nums; }
+.rc-comp span { font-size: 13px; font-weight: 700; color: var(--suave); }
+.rc-comp i { display: block; height: 12px; border-radius: 6px; background: var(--sup-2); overflow: hidden; }
+.rc-comp s { display: block; height: 100%; border-radius: 6px; background: var(--marca); }
+.rc-comp .ant s { background: color-mix(in srgb, var(--suave) 55%, transparent); }
+.rc-comp b { font-size: 14px; font-weight: 800; text-align: right; }
+.rc-comp .ant b { color: var(--suave); font-weight: 650; }
+/* Agenda: lo próximo, resaltado */
+.rc-agenda li { align-items: baseline; }
+.rc-agenda li em { justify-self: end; align-self: center; white-space: nowrap; font-style: normal; font-size: 11.5px; font-weight: 750; text-transform: uppercase; letter-spacing: 0.04em; background: var(--marca); color: var(--oscuro); border-radius: 999px; padding: 1px 8px; margin-top: 2px; }
+.rc-agenda li.siguiente { font-weight: 700; }
+.rc-agenda li:has(em) { grid-template-columns: 48px minmax(0, 1fr) auto; }
+.rc-flash .rc-agenda li.lejos { display: none; }
+/* Tarjeta 29N: lo que no cabe se quita entero, nunca a medias */
+.rc-previo.sin-cifras > .rc-cifras, .rc-previo.sin-agenda > .rc-agenda, .rc-previo.sin-novedades > .rc-novedades { display: none; }
+.rc-flash .rc-agenda li.hecho { display: none; }
+.rc-flash .rc-agenda h3::after { content: ' (lo que queda)'; font-weight: 600; color: var(--suave); }
+.rc-flash .rc-previo:has(.rc-part-grande) { gap: 10px; }
+.rc-flash .rc-part-grande .rc-comp { margin-top: 6px; }

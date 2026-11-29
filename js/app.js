@@ -521,8 +521,8 @@
   }
   const conResultados = (r) => r.fase !== 'participacion' && (r.partidos || []).some((p) => p.escanos > 0);
   // «Últimas horas»: lo que ha ido pasando (se apunta solo en el servidor al llegar datos, o a mano en el panel)
-  function novedadesHTML(r, cuantas) {
-    const n = (r.novedades || []).slice(0, cuantas);
+  function novedadesHTML(r, cuantas, sinParticipacion = false) {
+    const n = (r.novedades || []).filter((x) => !sinParticipacion || !/^Participación/.test(x.texto)).slice(0, cuantas);
     return n.length ? `<div class="rc-novedades"><h3>Últimas horas</h3><ol>${n.map((x) =>
       `<li>${x.hora ? `<time>${esc(x.hora)}</time>` : ''}<span>${esc(x.texto)}</span></li>`).join('')}</ol></div>` : '';
   }
@@ -534,7 +534,11 @@
     return `<div class="rc-part-grande">
         <p class="rc-part-etq">Participación${/^\d/.test(ult.hora) ? ` a las ${esc(ult.hora)}` : ` ${esc(ult.hora.toLowerCase())}`}</p>
         <p class="rc-part-num">${pctTxt(ult.pct)}</p>
-        ${ult.pct2023 != null ? `<p class="rc-part-comp">En 2023, a la misma hora: ${pctTxt(ult.pct2023)} <b>${ult.pct >= ult.pct2023 ? '+' : '−'}${NUM.format(Math.abs(Math.round((ult.pct - ult.pct2023) * 100) / 100))} puntos</b></p>` : ''}
+        ${ult.pct2023 != null ? `<p class="rc-part-comp">En 2023, a la misma hora: ${pctTxt(ult.pct2023)} <b>${ult.pct >= ult.pct2023 ? '+' : '−'}${NUM.format(Math.abs(Math.round((ult.pct - ult.pct2023) * 100) / 100))} puntos</b></p>
+        <div class="rc-comp" aria-hidden="true">
+          <p><span>2026</span><i><s style="width:${Math.min(100, ult.pct)}%"></s></i><b>${pctTxt(ult.pct)}</b></p>
+          <p class="ant"><span>2023</span><i><s style="width:${Math.min(100, ult.pct2023)}%"></s></i><b>${pctTxt(ult.pct2023)}</b></p>
+        </div>` : ''}
         ${part.length > 1 ? `<ul>${part.slice(0, -1).reverse().map((x) => `<li><span>${esc(x.hora)}</span><b>${pctTxt(x.pct)}</b>${x.pct2023 != null ? `<small>2023: ${pctTxt(x.pct2023)}</small>` : ''}</li>`).join('')}</ul>` : ''}
       </div>`;
   }
@@ -575,15 +579,17 @@
   // agenda del día. Fuentes: BOE de 3/11/2026 (534 candidaturas al Congreso) y Ministerio (61.033 mesas).
   const AGENDA_29N = [['09:00', 'Abren los colegios'], ['14:30', 'Primer avance de participación'], ['18:30', 'Segundo avance de participación'],
     ['20:00', 'Cierran los colegios (en Canarias, a las 21:00 peninsular)'], ['20:30', 'Primeros resultados del escrutinio, aquí en directo']];
-  function previoHTML(enFlash) {
+  function previoHTML(enFlash, conPart = false) {
     const ahora = new Date().toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: ZONA });
     const hoy29 = new Date().toLocaleDateString('en-CA', { timeZone: ZONA }) === '2026-11-29';
-    const agenda = AGENDA_29N.map(([h, t]) => `<li class="${hoy29 && ahora >= h ? 'hecho' : ''}"><time>${h}</time><span>${esc(t)}</span></li>`).join('');
-    return `<div class="rc-2023-caja">
+    const sig = hoy29 ? AGENDA_29N.findIndex(([h]) => ahora < h) : -1;
+    const agenda = AGENDA_29N.map(([h, t], i) => `<li class="${hoy29 && ahora >= h ? 'hecho' : i === sig ? 'siguiente' : sig >= 0 && i > sig + 1 ? 'lejos' : ''}"><time>${h}</time><span>${esc(t)}</span>${i === sig ? '<em>Lo próximo</em>' : ''}</li>`).join('');
+    const caja = `<div class="rc-2023-caja">
         <h3>350 escaños en juego</h3>
         <div class="rc-hemi rc-hemi-2023">${hemicicloHTML({ partidos: [] }, 'rc-2023 rc-vacio', 'Hemiciclo del Congreso: 350 escaños, aún sin repartir')}<p class="rc-mayoria"><b>176</b> mayoría absoluta</p></div>
         <p class="rc-nota">El hemiciclo se irá llenando con el escrutinio, a partir de las 20:00.</p>
-      </div>
+      </div>`;
+    return `${conPart ? '' : caja}
       <ul class="rc-cifras">
         <li><b>350</b><span>escaños</span></li>
         <li><b>176</b><span>para la mayoría absoluta</span></li>
@@ -604,8 +610,8 @@
       const hayPart = (r.participacion || []).length;
       return `${cab}<div class="rc-previo">
           ${hayPart ? participacionHTML(r) : ''}
-          ${novedadesHTML(r, enFlash ? 2 : 6)}
-          ${hayPart && enFlash ? '' : previoHTML(enFlash)}
+          ${novedadesHTML(r, enFlash ? 2 : 6, hayPart && enFlash)}
+          ${previoHTML(enFlash, hayPart && enFlash)}
           <p class="rc-fuente">Desde las 20:00, el escrutinio del <a href="${enlace(r.fuente?.url) || '#'}" target="_blank" rel="noopener">Ministerio del Interior</a> en directo: el hemiciclo se llenará escaño a escaño.</p>
         </div>`;
     }
@@ -674,6 +680,7 @@
     });
     document.querySelectorAll('.rc-mini').forEach((m) => { m.outerHTML = miniRecuentoHTML(); });
     marcarPacto();
+    if (estado.modo === 'flash') ajustarCartas();
   }
   function marcarPacto() {
     document.querySelectorAll('[data-recuento]').forEach((caja) => {
@@ -1097,6 +1104,22 @@
       const foto = c.querySelector('.foto');
       c.classList.toggle('sin-foto', !!foto && foto.clientHeight < 72);
     });
+    // Portada: el resumen del momento quita puntos (del último al primero) hasta caber en su hueco,
+    // para que nunca se monte sobre «Desliza para ver…»
+    main.querySelectorAll('.carta.portada .momentos').forEach((m) => {
+      const items = [...m.querySelectorAll('li')];
+      items.forEach((li) => { li.hidden = false; });
+      m.classList.remove('sin-lista');
+      for (let i = items.length - 1; i >= 0 && noCabe(m); i--) items[i].hidden = true;
+      if (noCabe(m)) m.classList.add('sin-lista');
+    });
+    // Tarjeta del 29N antes del escrutinio: si no cabe, se quitan por orden cifras, agenda y últimas horas
+    main.querySelectorAll('.carta.rc-flash .rc-previo').forEach((p) => {
+      const pasos = ['sin-cifras', 'sin-agenda', 'sin-novedades'];
+      const carta = p.closest('.carta');
+      p.classList.remove(...pasos);
+      for (const paso of pasos) { if (!noCabe(carta) && !noCabe(p)) break; p.classList.add(paso); }
+    });
   }
 
   // La palabra gigante se ajusta a su hueco para verse ENTERA, nunca cortada a media letra.
@@ -1188,6 +1211,7 @@
   function pintarMomentos() {
     document.querySelectorAll('.momentos').forEach((el) => { el.outerHTML = momentosHTML(); });
     document.querySelectorAll('.momentos').forEach((el) => el.classList.add('aparece'));
+    if (estado.modo === 'flash') ajustarCartas();
   }
 
   // ---------- 6. El logo interactivo ----------

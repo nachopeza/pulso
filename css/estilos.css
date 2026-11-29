@@ -1312,3 +1312,46 @@ main.arrastrando { will-change: transform, opacity; }
   font-size: clamp(30px, 9vw, 44px); font-weight: 850; font-stretch: var(--ancha); line-height: 1; letter-spacing: -0.03em; }
 .sec-titulo span { font-size: 13.5px; font-weight: 650; letter-spacing: 0; font-stretch: 100%; opacity: 0.7; white-space: nowrap; }
 .carta.primera-sec:has(> .foto) { grid-template-rows: auto auto minmax(auto, 1fr) auto auto; }
+
+/* 29N: resumen dentro de la tarjeta de la fecha (Flash) y la tarjeta fijada con «Últimas horas» */
+.rc-mini {
+  display: grid; gap: 8px; width: 100%; text-align: left; cursor: pointer; touch-action: manipulation;
+  background: var(--marca); color: var(--oscuro); border: 0; border-radius: var(--r-m); padding: 14px 16px;
+  transition: transform 0.15s;
+}
+.rc-mini:active { transform: scale(0.98); }
+.rc-mini:focus-visible { outline: 2px solid var(--tinta); outline-offset: 3px; }
+.rc-mini-etq { display: inline-flex; align-items: center; gap: 8px; font-weight: 800; font-size: 13px; text-transform: uppercase; letter-spacing: 0.05em; }
+.rc-mini-etq .vivo { background: var(--oscuro); box-shadow: none; }
+.rc-mini-txt { font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.3; }
+.rc-mini-txt b { font-weight: 850; }
+.rc-mini-txt small { font-size: 13px; opacity: 0.75; }
+.rc-mini-ult { font-size: 13.5px; line-height: 1.35; opacity: 0.85; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.rc-mini-ver { display: inline-flex; align-items: center; gap: 6px; font-size: 13.5px; font-weight: 700; }
+.rc-mini-ver svg { width: 16px; height: 16px; }
+.rc-mini-barra { position: relative; display: flex; height: 14px; border-radius: 4px; overflow: hidden; background: rgb(20 20 20 / 0.15); }
+.rc-mini-barra i { background: var(--c, transparent); }
+.rc-mini-barra em { position: absolute; left: calc(176 / 350 * 100%); top: -2px; bottom: -2px; width: 2px; background: var(--oscuro); }
+.rc-fijada { font-size: 12px; font-weight: 750; text-transform: uppercase; letter-spacing: 0.05em; color: var(--suave); border: 1.5px solid var(--linea); border-radius: 999px; padding: 3px 9px; }
+.rc-flash .rc-cab { justify-content: flex-start; }
+.rc-flash .rc-hora { flex-basis: 100%; }
+.rc-previo { display: grid; gap: 16px; align-content: start; min-height: 0; overflow: hidden; }
+.recuento:not(.rc-flash) .rc-previo { grid-column: 1 / -1; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
+.recuento:not(.rc-flash) .rc-previo .rc-espera, .recuento:not(.rc-flash) .rc-previo .rc-fuente { grid-column: 1 / -1; }
+.rc-part-grande { display: grid; gap: 4px; }
+.rc-part-etq { font-size: 14px; font-weight: 700; color: var(--suave); }
+.rc-part-num { font-size: clamp(56px, 16vw, 84px); font-weight: 850; font-stretch: var(--ancha); line-height: 0.95; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+.rc-part-comp { font-size: 15px; color: var(--suave); }
+.rc-part-comp b { color: var(--tinta); }
+.rc-part-grande ul { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 4px; }
+.rc-part-grande li { display: flex; gap: 10px; align-items: baseline; font-variant-numeric: tabular-nums; }
+.rc-part-grande li span { width: 56px; color: var(--suave); font-size: 14px; }
+.rc-part-grande li small { color: var(--suave); font-size: 13px; }
+.rc-novedades h3 { font-size: 14px; font-weight: 800; margin-bottom: 8px; display: flex; align-items: center; gap: 8px; }
+.rc-novedades h3::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--marca); }
+.rc-novedades ol { list-style: none; margin: 0 0 0 6px; padding: 0; display: grid; gap: 0; border-left: 2px solid var(--linea); }
+.rc-novedades li { position: relative; display: grid; grid-template-columns: 48px minmax(0, 1fr); gap: 8px; padding: 6px 0 6px 14px; font-size: 14.5px; line-height: 1.4; }
+.rc-novedades li::before { content: ''; position: absolute; left: -6px; top: 12px; width: 10px; height: 10px; border-radius: 50%; background: var(--bg); border: 2px solid var(--linea); }
+.rc-novedades li:first-child::before { background: var(--marca); border-color: var(--marca); }
+.rc-novedades time { font-weight: 750; font-variant-numeric: tabular-nums; color: var(--suave); }
+.rc-flash .rc-novedades li { font-size: 13.5px; padding-block: 4px; }

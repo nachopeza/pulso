@@ -310,7 +310,7 @@
           <h1>${esc(fechaLarga())}</h1>
           <p>Lo importante de hoy, en corto y con fuentes.</p>
         </div>
-        ${cuentaHTML()}
+        ${estado.datos?.recuento?.activo ? miniRecuentoHTML() : cuentaHTML()}
         ${momentosHTML()}
         <p class="pista">${ICONO_ABAJO}${lista.length ? `Desliza para ver ${lista.length} ${lista.length === 1 ? 'noticia' : 'noticias'}` : 'No hay noticias en esta sección'}</p>
       </div>
@@ -358,14 +358,14 @@
       const p = publiHTML('flash');
       return p ? `<section class="slide slide-publi" aria-label="Publicidad"><div class="carta carta-publi">${p}</div></section>` : '';
     };
-    // En la Portada: última hora, recuento, la tarjeta de la fecha y las noticias.
+    // En la Portada: última hora, la tarjeta de la fecha (con el resumen del 29N), el recuento fijado y las noticias.
     // En una sección: directamente la primera noticia con el nombre de la sección (la fecha no cambia
     // y parecía que no te habías movido); el recuento, si toca (29N), justo después.
     const enPortada = estado.cat === 'todo';
     const cartas = lista.map((n, i) => cartaHTML(n, i, lista.length, !enPortada && i === 0 ? estado.cat : null)
       + (!enPortada && i === 0 ? recuentoHTML(true) : '')
       + ((i + 1) % PUBLI_FLASH === 0 && i < lista.length - 1 ? publi() : '')).join('');
-    return (enPortada ? ultimaHoraHTML(true) + recuentoHTML(true) + portada : (lista.length ? '' : recuentoHTML(true)))
+    return (enPortada ? ultimaHoraHTML(true) + portada + recuentoHTML(true) : (lista.length ? '' : recuentoHTML(true)))
       + cartas + vacio + final + (lista.length ? pie : '');
   }
 
@@ -510,10 +510,29 @@
       <button type="button" class="rc-limpiar" data-pacto-limpiar>Borrar</button></p>
       <p class="rc-nota">Es una suma, no un pacto: nadie lo ha anunciado.</p>`;
   }
+  const conResultados = (r) => r.fase !== 'participacion' && (r.partidos || []).some((p) => p.escanos > 0);
+  // «Últimas horas»: lo que ha ido pasando (se apunta solo en el servidor al llegar datos, o a mano en el panel)
+  function novedadesHTML(r, cuantas) {
+    const n = (r.novedades || []).slice(0, cuantas);
+    return n.length ? `<div class="rc-novedades"><h3>Últimas horas</h3><ol>${n.map((x) =>
+      `<li>${x.hora ? `<time>${esc(x.hora)}</time>` : ''}<span>${esc(x.texto)}</span></li>`).join('')}</ol></div>` : '';
+  }
+  // Participación: el último avance en grande y los anteriores debajo
+  function participacionHTML(r) {
+    const part = r.participacion || [];
+    const ult = part[part.length - 1];
+    if (!ult) return '<p class="rc-espera">Primer dato de participación sobre las 14:30.</p>';
+    return `<div class="rc-part-grande">
+        <p class="rc-part-etq">Participación${/^\d/.test(ult.hora) ? ` a las ${esc(ult.hora)}` : ` ${esc(ult.hora.toLowerCase())}`}</p>
+        <p class="rc-part-num">${pctTxt(ult.pct)}</p>
+        ${ult.pct2023 != null ? `<p class="rc-part-comp">En 2023, a la misma hora: ${pctTxt(ult.pct2023)} <b>${ult.pct >= ult.pct2023 ? '+' : '−'}${NUM.format(Math.abs(Math.round((ult.pct - ult.pct2023) * 100) / 100))} puntos</b></p>` : ''}
+        ${part.length > 1 ? `<ul>${part.slice(0, -1).reverse().map((x) => `<li><span>${esc(x.hora)}</span><b>${pctTxt(x.pct)}</b>${x.pct2023 != null ? `<small>2023: ${pctTxt(x.pct2023)}</small>` : ''}</li>`).join('')}</ul>` : ''}
+      </div>`;
+  }
   function recuentoDatosHTML(r, enFlash) {
     const partidos = partidosOrden(r).filter((p) => p.escanos > 0 || p.votos);
     const conEscanos = partidos.filter((p) => p.escanos > 0);
-    const filas = (enFlash ? conEscanos.slice(0, 8) : partidos.slice(0, 16)).map((p) => {
+    const filas = (enFlash ? conEscanos.slice(0, 6) : partidos.slice(0, 16)).map((p) => {
       const d = p.escanos2023 == null ? '' : p.escanos - p.escanos2023;
       const delta = d === '' ? '' : `<span class="rc-delta ${d > 0 ? 'sube' : d < 0 ? 'baja' : ''}">${d > 0 ? `+${d}` : d < 0 ? `−${-d}` : '='}</span>`;
       return `<li><button type="button" class="rc-partido" data-pacto="${esc(p.siglas)}" aria-pressed="${estado.pacto.has(p.siglas)}" style="--c:${p.color}" ${p.escanos ? '' : 'disabled'}>
@@ -522,47 +541,84 @@
         <span class="rc-votos">${p.votos == null ? '' : pctTxt(p.votos)}</span>
       </button></li>`;
     }).join('');
-    const part = (r.participacion || []).map((x) => `<li><span>${esc(x.hora)}</span><b>${pctTxt(x.pct)}</b>${x.pct2023 != null ? `<small>En 2023: ${pctTxt(x.pct2023)}</small>` : ''}</li>`).join('');
-    const esperando = r.fase === 'participacion' || !conEscanos.length;
     return `<div class="rc-barra" role="progressbar" aria-label="Voto escrutado" aria-valuenow="${r.escrutado}" aria-valuemin="0" aria-valuemax="100">
         <i style="width:${Math.min(100, r.escrutado)}%"></i><span>Escrutado <b>${pctTxt(r.escrutado)}</b></span></div>
-      ${esperando ? `<p class="rc-espera">${r.fase === 'participacion' ? 'Los colegios cierran a las 20:00. Los primeros resultados llegan poco después: el hemiciclo se irá llenando aquí.' : 'Llegando los primeros datos…'}</p>` : ''}
       ${filas ? `<ul class="rc-partidos" aria-label="Escaños por partido. Toca para sumar">${filas}</ul>` : ''}
       ${conEscanos.length ? `<div class="rc-pacto" aria-live="polite">${pactoHTML(r)}</div>` : ''}
-      ${part && (!enFlash || esperando) ? `<div class="rc-part"><h3>Participación</h3><ul>${part}</ul></div>` : ''}
+      ${novedadesHTML(r, enFlash ? 1 : 6)}
+      ${!enFlash && (r.participacion || []).length ? `<div class="rc-part"><h3>Participación</h3><ul>${r.participacion.map((x) => `<li><span>${esc(x.hora)}</span><b>${pctTxt(x.pct)}</b>${x.pct2023 != null ? `<small>En 2023: ${pctTxt(x.pct2023)}</small>` : ''}</li>`).join('')}</ul></div>` : ''}
       <p class="rc-fuente">Fuente: <a href="${enlace(r.fuente?.url) || '#'}" target="_blank" rel="noopener">${esc(r.fuente?.nombre || 'Ministerio del Interior')}</a>${r.fase === 'final' ? '' : '. Escrutinio provisional: puede cambiar'}${enFlash ? '' : '. Los escaños de 2023 son los oficiales de la Junta Electoral Central'}.</p>`;
   }
+  // Lo de dentro del bloque: cabecera y, según la hora, participación + últimas horas o el escrutinio
+  function recuentoInterior(r, enFlash) {
+    const cab = `<header class="rc-cab">
+        <p class="rc-etq"><span class="vivo" aria-hidden="true"></span>${r.fase === 'final' ? 'Resultados 29N' : '29N en directo'}</p>
+        ${enFlash ? '<span class="rc-fijada">Fijada</span>' : ''}
+        <p class="rc-hora">${r.hora ? `Dato de las ${esc(r.hora)}` : ''}${r.fase !== 'final' ? `<span>${r.hora ? ' · ' : ''}se actualiza solo</span>` : ''}</p>
+      </header>`;
+    if (!conResultados(r)) {
+      return `${cab}<div class="rc-previo">
+          ${participacionHTML(r)}
+          ${novedadesHTML(r, enFlash ? 4 : 6)}
+          <p class="rc-espera">${r.fase === 'participacion' ? 'Los colegios cierran a las <b>20:00</b>. A partir de ahí, aquí verás el escrutinio en directo: el hemiciclo se irá llenando escaño a escaño.' : 'Llegando los primeros datos del escrutinio…'}</p>
+          <p class="rc-fuente">Fuente: <a href="${enlace(r.fuente?.url) || '#'}" target="_blank" rel="noopener">${esc(r.fuente?.nombre || 'Ministerio del Interior')}</a>.</p>
+        </div>`;
+    }
+    return `${cab}<div class="rc-hemi">${hemicicloHTML(r)}<p class="rc-mayoria"><b>176</b> mayoría absoluta</p></div>
+      <div class="rc-datos">${recuentoDatosHTML(r, enFlash)}</div>`;
+  }
+  // En Flash: una tarjeta propia, fijada justo después de la de la fecha. En Lista: arriba de la portada.
   function recuentoHTML(enFlash) {
     const r = estado.datos?.recuento;
     if (!r?.activo || !['todo', 'elecciones'].includes(estado.cat)) return '';
-    const cab = `<header class="rc-cab">
-        <p class="rc-etq"><span class="vivo" aria-hidden="true"></span>${r.fase === 'final' ? 'Resultados 29N' : 'Recuento 29N en directo'}</p>
-        <p class="rc-hora">${r.hora ? `Dato de las ${esc(r.hora)}` : ''}${r.fase !== 'final' ? '<span> · se actualiza solo</span>' : ''}</p>
-      </header>`;
-    const cuerpo = `${cab}<div class="rc-hemi">${hemicicloHTML(r)}<p class="rc-mayoria"><b>176</b> mayoría absoluta</p></div>
-      <div class="rc-datos">${recuentoDatosHTML(r, enFlash)}</div>`;
     return enFlash
-      ? `<section class="slide" aria-label="Recuento del 29N"><div class="carta recuento rc-flash" data-recuento>${cuerpo}</div></section>`
-      : `<section class="recuento" data-recuento aria-label="Recuento del 29N">${cuerpo}</section>`;
+      ? `<section class="slide" id="s-recuento" aria-label="29N en directo"><div class="carta recuento rc-flash" data-recuento>${recuentoInterior(r, true)}</div></section>`
+      : `<section class="recuento" data-recuento aria-label="29N en directo">${recuentoInterior(r, false)}</section>`;
   }
-  // Datos nuevos: el hemiciclo cambia de color escaño a escaño (sin repintar), el resto se rehace
+  // El resumen pequeño dentro de la tarjeta de la fecha (Flash). Al tocarlo, baja a la tarjeta fijada.
+  function miniRecuentoHTML() {
+    const r = estado.datos?.recuento;
+    if (!r?.activo) return '';
+    let cuerpo;
+    if (conResultados(r)) {
+      const ps = partidosOrden(r).filter((p) => p.escanos > 0);
+      cuerpo = `<span class="rc-mini-barra" aria-hidden="true">${ps.map((p) => `<i style="--c:${p.color};flex:${p.escanos}"></i>`).join('')}<i style="flex:${Math.max(0, 350 - ps.reduce((a, p) => a + p.escanos, 0))}"></i><em></em></span>
+        <span class="rc-mini-txt">Escrutado <b>${pctTxt(r.escrutado)}</b> · ${ps.slice(0, 3).map((p) => `${esc(p.siglas)} <b>${p.escanos}</b>`).join(' · ')}</span>`;
+    } else {
+      const ult = (r.participacion || []).at(-1);
+      cuerpo = `<span class="rc-mini-txt">${ult ? `Participación${/^\d/.test(ult.hora) ? ` a las ${esc(ult.hora)}` : ''}: <b>${pctTxt(ult.pct)}</b>${ult.pct2023 != null ? ` <small>(2023: ${pctTxt(ult.pct2023)})</small>` : ''}` : 'Hoy se vota, de 9:00 a 20:00'}</span>
+        ${(() => { const n = (r.novedades || []).find((x) => !/^Participación/.test(x.texto)); return n ? `<span class="rc-mini-ult">${esc(n.hora)} · ${esc(n.texto)}</span>` : ''; })()}`;
+    }
+    return `<button type="button" class="rc-mini" data-ir-recuento>
+        <span class="rc-mini-etq"><span class="vivo" aria-hidden="true"></span>${r.fase === 'final' ? 'Resultados 29N' : '29N en directo'}</span>
+        ${cuerpo}
+        <span class="rc-mini-ver">${ICONO_ABAJO}Ver ${conResultados(r) ? 'el recuento' : 'participación y últimas horas'}</span>
+      </button>`;
+  }
+  // Datos nuevos: el hemiciclo cambia de color escaño a escaño (sin repintar); el resto se rehace
   function actualizarRecuento() {
     const r = estado.datos?.recuento;
+    if (!r?.activo) return;
     document.querySelectorAll('[data-recuento]').forEach((caja) => {
-      if (!r?.activo) return;
       const flash = caja.classList.contains('rc-flash');
-      const rep = repartoEscanos(r);
-      caja.querySelectorAll('.rc-svg circle').forEach((c, i) => {
-        const p = rep[i];
-        if (p) { c.style.setProperty('--c', p.color); c.dataset.p = p.siglas; } else { c.style.removeProperty('--c'); delete c.dataset.p; }
-      });
-      const tmp = document.createElement('div');
-      tmp.innerHTML = recuentoHTML(flash);
-      caja.querySelector('.rc-cab').innerHTML = tmp.querySelector('.rc-cab').innerHTML;
-      caja.querySelector('.rc-datos').innerHTML = recuentoDatosHTML(r, flash);
-      marcarPacto();
+      const svg = caja.querySelector('.rc-svg');
+      if (svg && conResultados(r)) {
+        const rep = repartoEscanos(r);
+        svg.querySelectorAll('circle').forEach((c, i) => {
+          const p = rep[i];
+          if (p) { c.style.setProperty('--c', p.color); c.dataset.p = p.siglas; } else { c.style.removeProperty('--c'); delete c.dataset.p; }
+        });
+        const tmp = document.createElement('div');
+        tmp.innerHTML = recuentoInterior(r, flash);
+        caja.querySelector('.rc-cab').innerHTML = tmp.querySelector('.rc-cab').innerHTML;
+        caja.querySelector('.rc-datos').innerHTML = recuentoDatosHTML(r, flash);
+      } else {
+        caja.innerHTML = recuentoInterior(r, flash);
+      }
       caja.classList.remove('uh-cambia'); void caja.offsetWidth; caja.classList.add('uh-cambia');
     });
+    document.querySelectorAll('.rc-mini').forEach((m) => { m.outerHTML = miniRecuentoHTML(); });
+    marcarPacto();
   }
   function marcarPacto() {
     document.querySelectorAll('[data-recuento]').forEach((caja) => {
@@ -1414,7 +1470,9 @@
     if (!t) return;
     const d = t.dataset;
 
-    if ('pacto' in d) {
+    if ('irRecuento' in d) {
+      document.getElementById('s-recuento')?.scrollIntoView({ behavior: suave });
+    } else if ('pacto' in d) {
       if (estado.pacto.has(d.pacto)) estado.pacto.delete(d.pacto); else estado.pacto.add(d.pacto);
       marcarPacto();
     } else if ('pactoLimpiar' in d) {

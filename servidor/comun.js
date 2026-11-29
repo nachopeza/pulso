@@ -487,7 +487,8 @@ export async function enviarEmail(env, { para, asunto, texto: cuerpo, boton, cod
 // datos del escrutinio provisional del Ministerio del Interior. Se guarda en ajustes 'recuento'.
 const HEX = /^#[0-9a-f]{6}$/i;
 const num = (v, min, max) => { if (v == null || v === '') return null; const n = Number(String(v).replace(',', '.')); return Number.isFinite(n) && n >= min && n <= max ? Math.round(n * 100) / 100 : null; };
-export function limpiarRecuento(v) {
+// antes: lo que había guardado. Sirve para apuntar solas las «Últimas horas» (ver notasAutomaticas).
+export function limpiarRecuento(v, antes = null) {
   const txt = (x, max) => (typeof x === 'string' ? x.trim().slice(0, max) : '');
   const r = {
     activo: v?.activo !== false,
@@ -504,13 +505,37 @@ export function limpiarRecuento(v) {
     })).filter((p) => p.siglas),
     fuente: { nombre: txt(v?.fuente?.nombre, 80) || 'Ministerio del Interior (escrutinio provisional)',
       url: /^https:\/\/\S+$/.test(v?.fuente?.url || '') ? v.fuente.url.slice(0, 300) : 'https://resultados.29neleccionesgenerales.com/' },
+    // «Últimas horas»: lo que ha ido pasando en el día, la más nueva primero (máx. 12)
+    novedades: (Array.isArray(v?.novedades) ? v.novedades : []).map((x) => ({ hora: txt(x?.hora, 5), texto: txt(x?.texto, 160) }))
+      .filter((x) => x.texto).slice(0, 12),
     actualizado: Date.now()
   };
+  r.novedades = [...notasAutomaticas(antes, r), ...r.novedades].slice(0, 12);
   const errores = [];
   const suma = r.partidos.reduce((s, p) => s + p.escanos, 0);
   if (suma > 350) errores.push(`Los escaños suman ${suma}: no pueden pasar de 350.`);
   if (r.hora && !/^\d{1,2}:\d{2}$/.test(r.hora)) errores.push('La hora del dato va como 22:45.');
   return { valor: r, errores };
+}
+// Hitos que se apuntan solos al llegar datos nuevos (mismo texto para todos los partidos, sin valorar):
+// un avance de participación, el cierre de los colegios, cada tramo del escrutado y el final.
+const TRAMOS = [10, 25, 50, 75, 90];
+function notasAutomaticas(antes, r) {
+  if (!antes) return [];
+  const hora = r.hora || isoMadrid(Date.now()).slice(11, 16);
+  const pct = (n) => `${String(n).replace('.', ',')} %`;
+  const notas = [];
+  const top = () => [...r.partidos].sort((a, b) => b.escanos - a.escanos).filter((p) => p.escanos > 0).slice(0, 4)
+    .map((p) => `${p.siglas} ${p.escanos}`).join(' · ');
+  for (const p of r.participacion) {
+    const viejo = (antes.participacion || []).find((x) => x.hora === p.hora);
+    if (!viejo || viejo.pct !== p.pct) notas.push({ hora, texto: `Participación${/^\d/.test(p.hora) ? ` a las ${p.hora}` : ` ${p.hora.toLowerCase()}`}: ${pct(p.pct)}${p.pct2023 != null ? ` (en 2023, ${pct(p.pct2023)})` : ''}.` });
+  }
+  if ((antes.fase || 'participacion') === 'participacion' && r.fase !== 'participacion') notas.push({ hora, texto: 'Cierran los colegios: empieza el recuento.' });
+  const tramo = [...TRAMOS].reverse().find((t) => r.escrutado >= t && (antes.escrutado || 0) < t);
+  if (tramo && r.fase !== 'final' && top()) notas.push({ hora, texto: `Escrutado el ${pct(r.escrutado)}: ${top()}.` });
+  if (antes.fase !== 'final' && r.fase === 'final' && top()) notas.push({ hora, texto: `Escrutinio terminado: ${top()}.` });
+  return notas.reverse();
 }
 export async function leerRecuento(env) {
   const f = await env.DB.prepare("SELECT valor FROM ajustes WHERE clave = 'recuento'").first();

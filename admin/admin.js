@@ -928,6 +928,8 @@
           <input type="text" inputmode="numeric" data-k="escanos2023" data-i="${i}" value="${n(p.escanos2023)}" aria-label="Escaños de ${esc(p.siglas)} en 2023" placeholder="2023">
           <button class="btn btn-fino btn-icono" type="button" data-quitar="${i}" aria-label="Quitar ${esc(p.siglas)}">×</button></div>`).join('')}</div>
         <p class="nota">Columnas: color, siglas, escaños, % de voto, escaños en 2023.</p>
+        <div class="campo" style="margin-top:14px"><label for="r-novedades">Últimas horas <span class="ayuda">una por línea, la más nueva arriba: «20:15 Texto». Los avances de participación, el cierre de colegios y los tramos del escrutado se apuntan solos</span></label>
+          <textarea id="r-novedades" rows="5" placeholder="20:15 Interior abre la sala de prensa del recuento">${esc((v.novedades || []).map((x) => `${x.hora ? `${x.hora} ` : ''}${x.texto}`).join('\n'))}</textarea></div>
         <button class="btn btn-fino" type="button" id="r-anadir" style="margin:8px 0 16px">Añadir partido</button>
         <div><button class="btn btn-principal" type="submit">Guardar recuento</button></div>
         </fieldset>
@@ -936,7 +938,9 @@
     const leer = () => {
       caja.querySelectorAll('[data-k]').forEach((el) => { partidos[el.dataset.i][el.dataset.k] = el.value.trim(); });
       caja.querySelectorAll('[data-part]').forEach((el) => { part[el.dataset.i][el.dataset.part] = el.value.trim(); });
-      Object.assign(v, { activo: $('#r-activo').checked, fase: $('#r-fase').value, escrutado: $('#r-escrutado').value.trim(), hora: $('#r-hora').value.trim() });
+      Object.assign(v, { activo: $('#r-activo').checked, fase: $('#r-fase').value, escrutado: $('#r-escrutado').value.trim(), hora: $('#r-hora').value.trim(),
+        novedades: $('#r-novedades').value.split('\n').map((l) => l.trim()).filter(Boolean)
+          .map((l) => { const m = l.match(/^(\d{1,2}:\d{2})\s+(.*)$/); return m ? { hora: m[1], texto: m[2] } : { hora: '', texto: l }; }) });
     };
     pintar();
     caja.addEventListener('input', (e) => { if (e.target.dataset.k === 'escanos') { leer(); $('#r-suma').textContent = suma(); } });

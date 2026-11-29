@@ -144,6 +144,7 @@ y se envía con `python3 scripts/enviar.py recuento.json`. Sale al instante y a 
 - Los escaños tienen que sumar 350 como mucho (el servidor lo comprueba).
 - **Fuente única: el escrutinio provisional oficial del Ministerio del Interior** (https://resultados.29neleccionesgenerales.com/, abre el 29 de noviembre). Nada de sondeos ni de otros medios. Si no puedes leerlo, no inventes: avisa.
 - Avances de participación: a las 14:00 y a las 18:00 (el Ministerio los da sobre las 14:30 y las 18:30).
+- **Últimas horas:** los avances de participación, el cierre de los colegios, cada tramo del escrutado (10, 25, 50, 75 y 90 %) y el final se apuntan solos al enviar los datos. Si quieres añadir otro hito oficial (por ejemplo, «Interior informa de que todas las mesas están constituidas»), manda `"novedades"` con la lista entera, la más nueva primero: `[{"hora": "10:30", "texto": "…"}, …]`. Hechos, nunca valoraciones.
 
 ## Fotos de Wikimedia Commons
 

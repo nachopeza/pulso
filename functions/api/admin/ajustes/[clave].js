@@ -91,7 +91,10 @@ export async function onRequestPut({ request, env, params, data }) {
     await env.DB.prepare('DELETE FROM ajustes WHERE clave = ?').bind(params.clave).run();
     return json({ ok: true, valor: null });
   }
-  const { valor, errores } = limpiar(c.valor);
+  // El recuento apunta solo sus «Últimas horas» comparando con lo que había
+  const previo = params.clave === 'recuento'
+    ? await env.DB.prepare("SELECT valor FROM ajustes WHERE clave = 'recuento'").first() : null;
+  const { valor, errores } = limpiar(c.valor, previo?.valor ? JSON.parse(previo.valor) : null);
   if (errores.length) return json({ error: errores[0], errores }, 400);
   await env.DB.prepare(
     `INSERT INTO ajustes (clave, valor, autor, actualizado) VALUES (?, ?, ?, ?)

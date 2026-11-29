@@ -21,7 +21,7 @@ export async function onRequestPost({ request, env }) {
     c.partidos = c.partidos.map((p) => ({ ...viejos[p?.siglas], ...p,
       escanos2023: p?.escanos2023 ?? viejos[p?.siglas]?.escanos2023, color: p?.color || viejos[p?.siglas]?.color }));
   }
-  const { valor, errores } = limpiarRecuento({ ...antes, ...c });
+  const { valor, errores } = limpiarRecuento({ ...antes, ...c }, f?.valor ? antes : null);
   if (errores.length) return json({ error: errores[0], errores }, 400);
   await env.DB.prepare(
     `INSERT INTO ajustes (clave, valor, autor, actualizado) VALUES ('recuento', ?, 'agente', ?)

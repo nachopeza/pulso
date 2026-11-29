@@ -493,9 +493,9 @@
     for (const p of partidosOrden(r)) for (let i = 0; i < p.escanos; i++) lista.push(p);
     return ESCANOS.map((_, i) => lista[i] || null);
   }
-  function hemicicloHTML(r) {
+  function hemicicloHTML(r, clase = '', etiqueta = 'Hemiciclo del Congreso: 350 escaños') {
     const rep = repartoEscanos(r);
-    return `<svg class="rc-svg" viewBox="0 0 200 104" role="img" aria-label="Hemiciclo del Congreso: 350 escaños">${ESCANOS.map((e, i) => {
+    return `<svg class="rc-svg ${clase}" viewBox="0 0 200 104" role="img" aria-label="${esc(etiqueta)}">${ESCANOS.map((e, i) => {
       const p = rep[i];
       return `<circle cx="${e.x.toFixed(2)}" cy="${e.y.toFixed(2)}" r="2.55" style="--i:${i}${p ? `;--c:${p.color}` : ''}"${p ? ` data-p="${esc(p.siglas)}"` : ''}></circle>`;
     }).join('')}</svg>`;
@@ -549,6 +549,35 @@
       ${!enFlash && (r.participacion || []).length ? `<div class="rc-part"><h3>Participación</h3><ul>${r.participacion.map((x) => `<li><span>${esc(x.hora)}</span><b>${pctTxt(x.pct)}</b>${x.pct2023 != null ? `<small>En 2023: ${pctTxt(x.pct2023)}</small>` : ''}</li>`).join('')}</ul></div>` : ''}
       <p class="rc-fuente">Fuente: <a href="${enlace(r.fuente?.url) || '#'}" target="_blank" rel="noopener">${esc(r.fuente?.nombre || 'Ministerio del Interior')}</a>${r.fase === 'final' ? '' : '. Escrutinio provisional: puede cambiar'}${enFlash ? '' : '. Escaños de 2023: los oficiales de la Junta Electoral Central, solo cuando es la misma candidatura (Frente Amplio, Podemos y Compromís iban juntos en Sumar)'}.</p>`;
   }
+  // Antes de los resultados, para que el bloque no esté vacío: el Congreso de 2023 (claramente rotulado),
+  // las cifras clave del 29N y la agenda del día. Fuentes: Junta Electoral Central (escaños de 2023),
+  // BOE de 3/11/2026 (534 candidaturas al Congreso) y EFE (61.033 mesas).
+  const CONGRESO_2023 = { partidos: [['PP', '#1d84ce', 137], ['PSOE', '#e30613', 121], ['VOX', '#63be21', 33], ['SUMAR', '#e51c55', 31],
+    ['ERC', '#ffb232', 7], ['JUNTS', '#00c3b2', 7], ['EH BILDU', '#b5cf18', 6], ['PNV', '#008000', 5], ['BNG', '#76b3dd', 1],
+    ['CCa', '#ffd700', 1], ['UPN', '#0f3b84', 1]].map(([siglas, color, escanos]) => ({ siglas, color, escanos })) };
+  const AGENDA_29N = [['09:00', 'Abren los colegios'], ['14:30', 'Primer avance de participación'], ['18:30', 'Segundo avance de participación'],
+    ['20:00', 'Cierran los colegios (en Canarias, a las 21:00 peninsular)'], ['20:30', 'Primeros resultados del escrutinio, aquí en directo']];
+  function previoHTML(enFlash) {
+    const ahora = new Date().toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: ZONA });
+    const hoy29 = new Date().toLocaleDateString('en-CA', { timeZone: ZONA }) === '2026-11-29';
+    const agenda = AGENDA_29N.map(([h, t]) => `<li class="${hoy29 && ahora >= h ? 'hecho' : ''}"><time>${h}</time><span>${esc(t)}</span></li>`).join('');
+    const leyenda = CONGRESO_2023.partidos.filter((p) => p.escanos >= (enFlash ? 5 : 1))
+      .map((p) => `<li style="--c:${p.color}"><i aria-hidden="true"></i>${esc(p.siglas)} <b>${p.escanos}</b></li>`).join('');
+    return `<div class="rc-2023-caja">
+        <h3>Así quedó el Congreso en 2023</h3>
+        <div class="rc-hemi rc-hemi-2023">${hemicicloHTML(CONGRESO_2023, 'rc-2023', 'Congreso salido de las elecciones de 2023')}<p class="rc-mayoria"><b>176</b> mayoría absoluta</p></div>
+        <ul class="rc-leyenda">${leyenda}</ul>
+        <p class="rc-nota">Sumar (31) incluía entonces a los partidos que hoy van en Frente Amplio, Podemos y Compromís.</p>
+      </div>
+      <ul class="rc-cifras">
+        <li><b>350</b><span>escaños</span></li>
+        <li><b>176</b><span>para la mayoría absoluta</span></li>
+        ${enFlash ? '' : '<li><b>52</b><span>circunscripciones</span></li>'}
+        <li><b>534</b><span>candidaturas al Congreso</span></li>
+        ${enFlash ? '' : '<li><b>61.033</b><span>mesas electorales</span></li>'}
+      </ul>
+      <div class="rc-agenda"><h3>Hoy, hora a hora</h3><ol>${agenda}</ol></div>`;
+  }
   // Lo de dentro del bloque: cabecera y, según la hora, participación + últimas horas o el escrutinio
   function recuentoInterior(r, enFlash) {
     const cab = `<header class="rc-cab">
@@ -557,11 +586,12 @@
         <p class="rc-hora">${r.hora ? `Dato de las ${esc(r.hora)}` : ''}${r.fase !== 'final' ? `<span>${r.hora ? ' · ' : ''}se actualiza solo</span>` : ''}</p>
       </header>`;
     if (!conResultados(r)) {
+      const hayPart = (r.participacion || []).length;
       return `${cab}<div class="rc-previo">
-          ${participacionHTML(r)}
-          ${novedadesHTML(r, enFlash ? 4 : 6)}
-          <p class="rc-espera">${r.fase === 'participacion' ? 'Los colegios cierran a las <b>20:00</b>. A partir de ahí, aquí verás el escrutinio en directo: el hemiciclo se irá llenando escaño a escaño.' : 'Llegando los primeros datos del escrutinio…'}</p>
-          <p class="rc-fuente">Fuente: <a href="${enlace(r.fuente?.url) || '#'}" target="_blank" rel="noopener">${esc(r.fuente?.nombre || 'Ministerio del Interior')}</a>.</p>
+          ${hayPart ? participacionHTML(r) : ''}
+          ${novedadesHTML(r, enFlash ? 2 : 6)}
+          ${hayPart && enFlash ? '' : previoHTML(enFlash)}
+          <p class="rc-fuente">Desde las 20:00, el escrutinio del <a href="${enlace(r.fuente?.url) || '#'}" target="_blank" rel="noopener">Ministerio del Interior</a> en directo: el hemiciclo se llenará escaño a escaño.</p>
         </div>`;
     }
     return `${cab}<div class="rc-hemi">${hemicicloHTML(r)}<p class="rc-mayoria"><b>176</b> mayoría absoluta</p></div>
@@ -601,7 +631,7 @@
     if (!r?.activo) return;
     document.querySelectorAll('[data-recuento]').forEach((caja) => {
       const flash = caja.classList.contains('rc-flash');
-      const svg = caja.querySelector('.rc-svg');
+      const svg = caja.querySelector('.rc-svg:not(.rc-2023)');
       if (svg && conResultados(r)) {
         const rep = repartoEscanos(r);
         svg.querySelectorAll('circle').forEach((c, i) => {

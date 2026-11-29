@@ -496,7 +496,7 @@ export const PARTIDOS_29N = [
   { siglas: 'PP', nombre: 'Partido Popular', color: '#1d84ce', escanos2023: 137, alias: ['UPN-PP', 'PARTIDO POPULAR'] },
   { siglas: 'PSOE', nombre: 'Partido Socialista Obrero Español', color: '#e30613', escanos2023: 121, alias: ['PSC', 'PSC-PSOE', 'PSOE-PSC'] },
   { siglas: 'VOX', nombre: 'Vox', color: '#63be21', escanos2023: 33, alias: [] },
-  { siglas: 'FA', nombre: 'Frente Amplio', color: '#e51c55', escanos2023: null, alias: ['FRENTE AMPLIO', 'SUMAR', 'C-DEM', 'COMUNS'] },
+  { siglas: 'FA', nombre: 'Frente Amplio', color: '#f2552c', escanos2023: null, alias: ['FRENTE AMPLIO', 'SUMAR', 'C-DEM', 'COMUNS'] },
   { siglas: 'PODEMOS', nombre: 'Podemos', color: '#6b2d84', escanos2023: null, alias: ['PODEM'] },
   { siglas: 'SALF', nombre: 'Se Acabó La Fiesta', color: '#b07a3a', escanos2023: null, alias: ['SE ACABO LA FIESTA'] },
   { siglas: 'ERC', nombre: 'Esquerra Republicana de Catalunya', color: '#ffb232', escanos2023: 7, alias: [] },

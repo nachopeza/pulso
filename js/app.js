@@ -547,7 +547,7 @@
       ${conEscanos.length ? `<div class="rc-pacto" aria-live="polite">${pactoHTML(r)}</div>` : ''}
       ${novedadesHTML(r, enFlash ? 1 : 6)}
       ${!enFlash && (r.participacion || []).length ? `<div class="rc-part"><h3>Participación</h3><ul>${r.participacion.map((x) => `<li><span>${esc(x.hora)}</span><b>${pctTxt(x.pct)}</b>${x.pct2023 != null ? `<small>En 2023: ${pctTxt(x.pct2023)}</small>` : ''}</li>`).join('')}</ul></div>` : ''}
-      <p class="rc-fuente">Fuente: <a href="${enlace(r.fuente?.url) || '#'}" target="_blank" rel="noopener">${esc(r.fuente?.nombre || 'Ministerio del Interior')}</a>${r.fase === 'final' ? '' : '. Escrutinio provisional: puede cambiar'}${enFlash ? '' : '. Los escaños de 2023 son los oficiales de la Junta Electoral Central'}.</p>`;
+      <p class="rc-fuente">Fuente: <a href="${enlace(r.fuente?.url) || '#'}" target="_blank" rel="noopener">${esc(r.fuente?.nombre || 'Ministerio del Interior')}</a>${r.fase === 'final' ? '' : '. Escrutinio provisional: puede cambiar'}${enFlash ? '' : '. Escaños de 2023: los oficiales de la Junta Electoral Central, solo cuando es la misma candidatura (Frente Amplio, Podemos y Compromís iban juntos en Sumar)'}.</p>`;
   }
   // Lo de dentro del bloque: cabecera y, según la hora, participación + últimas horas o el escrutinio
   function recuentoInterior(r, enFlash) {

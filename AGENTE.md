@@ -137,7 +137,9 @@ En la web hay un bloque **«Recuento 29N en directo»**: hemiciclo de 350 escañ
 
 y se envía con `python3 scripts/enviar.py recuento.json`. Sale al instante y a los lectores se les cambia solo.
 
-- **Solo manda lo que cambia.** Lo que no envíes se queda como estaba. Los colores y los escaños de 2023 de cada partido ya están guardados por siglas (PP, PSOE, VOX, SUMAR, ERC, JUNTS, EH BILDU, PNV, BNG, CCa, UPN): usa esas mismas siglas. Un partido nuevo lleva `"color": "#rrggbb"` (su color oficial) y `"escanos2023": 0` o nada.
+- **Solo manda lo que cambia.** Lo que no envíes se queda como estaba.
+- **Partidos del 29N** (candidaturas proclamadas, BOE de 3 de noviembre de 2026): PP (en Navarra, UPN-PP), PSOE, VOX, **FA** (Frente Amplio: IU, Movimiento Sumar, Más Madrid, Comuns…; ya no existe «Sumar» como candidatura), **PODEMOS** (va por separado), SALF, ERC, JUNTS, EH BILDU, PNV, BNG, CCa (CCa-1ºCAN), COMPROMÍS (Compromís: Front Valencià), UPC (Unidad del Pueblo Canario), ARA MÉS (Ara Més-Front Ampli), GBAI, ADELANTE. El servidor reconoce esas siglas y las del Ministerio (EAJ-PNV, UPN-PP, CCa-1ºCAN, Frente Amplio…) y pone solo el color y los escaños de 2023. Un partido que no esté en la lista lleva `"color": "#rrggbb"`.
+- Los escaños de 2023 solo se comparan cuando es la misma candidatura. FA, Podemos y Compromís iban juntos en Sumar en 2023 (31 escaños): no tienen comparación.
 - `fase`: `participacion` (antes de las 20:00, solo avances), `escrutinio` (recuento en marcha), `final` (escrutinio al 100 %).
 - `escrutado`: el % de voto escrutado que da el Ministerio. `hora`: la hora del dato del Ministerio, no la tuya.
 - `votos`: % sobre votos válidos, como lo da el Ministerio. `escanos`: los que el Ministerio asigna con ese escrutado.

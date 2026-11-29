@@ -880,18 +880,11 @@
 
   // «Recuento 29N»: el bloque de resultados en directo (hemiciclo, escrutado, partidos, participación).
   // Normalmente lo rellena el agente con los datos del Ministerio del Interior; aquí se puede corregir
-  // o rellenar a mano. Escaños de 2023: los oficiales (Junta Electoral Central).
-  const PARTIDOS_2023 = [
-    ['PP', 'Partido Popular', '#1d84ce', 137], ['PSOE', 'Partido Socialista Obrero Español', '#e30613', 121],
-    ['VOX', 'Vox', '#63be21', 33], ['SUMAR', 'Sumar', '#e51c55', 31], ['ERC', 'Esquerra Republicana', '#ffb232', 7],
-    ['JUNTS', 'Junts per Catalunya', '#00c3b2', 7], ['EH BILDU', 'EH Bildu', '#b5cf18', 6], ['PNV', 'EAJ-PNV', '#008000', 5],
-    ['BNG', 'Bloque Nacionalista Galego', '#76b3dd', 1], ['CCa', 'Coalición Canaria', '#ffd700', 1], ['UPN', 'Unión del Pueblo Navarro', '#0f3b84', 1]
-  ].map(([siglas, nombre, color, escanos2023]) => ({ siglas, nombre, color, escanos: 0, votos: null, escanos2023 }));
+  // o rellenar a mano. Escaños de 2023: los oficiales (Junta Electoral Central), solo si es la misma candidatura.
   async function pintarRecuento(caja, pub) {
-    const { valor: guardado } = await api('admin/ajustes/recuento');
-    const v = guardado || { activo: false, fase: 'participacion', hora: '', escrutado: 0,
-      participacion: [{ hora: '14:00', pct: null, pct2023: null }, { hora: '18:00', pct: null, pct2023: null }, { hora: 'Final', pct: null, pct2023: 66.59 }],
-      partidos: PARTIDOS_2023 };
+    // Sin nada guardado, el servidor manda la lista de candidaturas del 29N (PARTIDOS_29N en comun.js)
+    const { valor: guardado, porDefecto } = await api('admin/ajustes/recuento');
+    const v = guardado || porDefecto;
     let partidos = (v.partidos || []).map((p) => ({ ...p }));
     const part = [...(v.participacion || [])];
     while (part.length < 3) part.push({ hora: ['14:00', '18:00', 'Final'][part.length], pct: null, pct2023: null });

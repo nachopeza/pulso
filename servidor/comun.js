@@ -487,6 +487,40 @@ export async function enviarEmail(env, { para, asunto, texto: cuerpo, boton, cod
 // datos del escrutinio provisional del Ministerio del Interior. Se guarda en ajustes 'recuento'.
 const HEX = /^#[0-9a-f]{6}$/i;
 const num = (v, min, max) => { if (v == null || v === '') return null; const n = Number(String(v).replace(',', '.')); return Number.isFinite(n) && n >= min && n <= max ? Math.round(n * 100) / 100 : null; };
+// Candidaturas del 29N con opciones de escaño (BOE de 3 de noviembre de 2026, candidaturas proclamadas).
+// escanos2023: solo cuando es la misma candidatura que en 2023 (Junta Electoral Central). Frente Amplio,
+// Podemos y Compromís iban juntos en Sumar en 2023 (31 escaños): no se comparan con nadie.
+// alias: cómo puede escribirlas el Ministerio o el agente; se guardan siempre con las siglas de aquí.
+// El PP va con UPN en Navarra (UPN-PP) y con el PAR en Aragón; Coalición Canaria, como CCa-1ºCAN.
+export const PARTIDOS_29N = [
+  { siglas: 'PP', nombre: 'Partido Popular', color: '#1d84ce', escanos2023: 137, alias: ['UPN-PP', 'PARTIDO POPULAR'] },
+  { siglas: 'PSOE', nombre: 'Partido Socialista Obrero Español', color: '#e30613', escanos2023: 121, alias: ['PSC', 'PSC-PSOE', 'PSOE-PSC'] },
+  { siglas: 'VOX', nombre: 'Vox', color: '#63be21', escanos2023: 33, alias: [] },
+  { siglas: 'FA', nombre: 'Frente Amplio', color: '#e51c55', escanos2023: null, alias: ['FRENTE AMPLIO', 'SUMAR', 'C-DEM', 'COMUNS'] },
+  { siglas: 'PODEMOS', nombre: 'Podemos', color: '#6b2d84', escanos2023: null, alias: ['PODEM'] },
+  { siglas: 'SALF', nombre: 'Se Acabó La Fiesta', color: '#b07a3a', escanos2023: null, alias: ['SE ACABO LA FIESTA'] },
+  { siglas: 'ERC', nombre: 'Esquerra Republicana de Catalunya', color: '#ffb232', escanos2023: 7, alias: [] },
+  { siglas: 'JUNTS', nombre: 'Junts per Catalunya', color: '#00c3b2', escanos2023: 7, alias: ['JXCAT', 'JXCAT-JUNTS', 'JUNTS PER CATALUNYA'] },
+  { siglas: 'EH BILDU', nombre: 'Euskal Herria Bildu', color: '#b5cf18', escanos2023: 6, alias: ['BILDU', 'EHBILDU'] },
+  { siglas: 'PNV', nombre: 'EAJ-PNV', color: '#008000', escanos2023: 5, alias: ['EAJ-PNV', 'EAJ PNV', 'EAJPNV'] },
+  { siglas: 'BNG', nombre: 'Bloque Nacionalista Galego', color: '#76b3dd', escanos2023: 1, alias: [] },
+  { siglas: 'CCa', nombre: 'Coalición Canaria-Municipalistas Primero Canarias', color: '#ffd700', escanos2023: 1, alias: ['CCA-1ºCAN', 'CCA-1CAN', 'CC', 'COALICION CANARIA'] },
+  { siglas: 'COMPROMÍS', nombre: 'Compromís: Front Valencià', color: '#ef7d00', escanos2023: null, alias: ['COMPROMIS', 'COMPROMIS-EUPV-PODEM-ERPV'] },
+  { siglas: 'UPC', nombre: 'Unidad del Pueblo Canario', color: '#c2185b', escanos2023: null, alias: ['UNIDAD DEL PUEBLO CANARIO'] },
+  { siglas: 'ARA MÉS', nombre: 'Ara Més-Front Ampli', color: '#f4a300', escanos2023: null, alias: ['ARA MES', 'ARA MES-EU-MS'] },
+  { siglas: 'GBAI', nombre: 'Geroa Bai', color: '#2e8b57', escanos2023: null, alias: ['GEROA BAI'] },
+  { siglas: 'ADELANTE', nombre: 'Adelante Andalucía', color: '#1e9e47', escanos2023: null, alias: ['ADELANTE ANDALUCIA'] }
+];
+const clavePartido = (x) => String(x || '').toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim();
+const PARTIDO_POR_CLAVE = new Map(PARTIDOS_29N.flatMap((p) => [p.siglas, ...p.alias].map((a) => [clavePartido(a), p])));
+export const buscarPartido29N = (siglas) => PARTIDO_POR_CLAVE.get(clavePartido(siglas)) || null;
+// Lo que ve el panel antes de que haya nada guardado
+export const recuentoPorDefecto = () => ({
+  activo: false, fase: 'participacion', hora: '', escrutado: 0, novedades: [],
+  participacion: [{ hora: '14:00', pct: null, pct2023: null }, { hora: '18:00', pct: null, pct2023: null }, { hora: 'Final', pct: null, pct2023: 66.59 }],
+  partidos: PARTIDOS_29N.map(({ siglas, nombre, color, escanos2023 }) => ({ siglas, nombre, color, escanos: 0, votos: null, escanos2023 }))
+});
+
 // antes: lo que había guardado. Sirve para apuntar solas las «Últimas horas» (ver notasAutomaticas).
 export function limpiarRecuento(v, antes = null) {
   const txt = (x, max) => (typeof x === 'string' ? x.trim().slice(0, max) : '');
@@ -498,11 +532,24 @@ export function limpiarRecuento(v, antes = null) {
     participacion: (Array.isArray(v?.participacion) ? v.participacion : []).slice(0, 4).map((p) => ({
       hora: txt(p?.hora, 12), pct: num(p?.pct, 0, 100), pct2023: num(p?.pct2023, 0, 100)
     })).filter((p) => p.hora && p.pct != null),
-    partidos: (Array.isArray(v?.partidos) ? v.partidos : []).slice(0, 30).map((p) => ({
-      siglas: txt(p?.siglas, 16), nombre: txt(p?.nombre, 80),
-      color: HEX.test(p?.color || '') ? p.color.toLowerCase() : '#8a8d96',
-      escanos: num(p?.escanos, 0, 350) ?? 0, votos: num(p?.votos, 0, 100), escanos2023: num(p?.escanos2023, 0, 350)
-    })).filter((p) => p.siglas),
+    // Cada partido conocido (por siglas o alias) se guarda con sus siglas, nombre, color y escaños de 2023
+    // de PARTIDOS_29N si no vienen; uno desconocido se queda como llega, en gris si no trae color.
+    partidos: (Array.isArray(v?.partidos) ? v.partidos : []).slice(0, 30).map((p) => {
+      const base = buscarPartido29N(p?.siglas);
+      return {
+        siglas: base?.siglas || txt(p?.siglas, 16), nombre: txt(p?.nombre, 80) || base?.nombre || '',
+        color: HEX.test(p?.color || '') ? p.color.toLowerCase() : (base?.color || '#8a8d96'),
+        escanos: num(p?.escanos, 0, 350) ?? 0, votos: num(p?.votos, 0, 100),
+        escanos2023: num(p?.escanos2023, 0, 350) ?? base?.escanos2023 ?? null
+      };
+    }).filter((p) => p.siglas)
+      // Si dos entradas acaban siendo el mismo partido (p. ej. «PP» y «UPN-PP»), se suman
+      .reduce((lista, p) => {
+        const ya = lista.find((x) => x.siglas === p.siglas);
+        if (!ya) lista.push(p);
+        else { ya.escanos += p.escanos; if (p.votos != null) ya.votos = Math.round(((ya.votos || 0) + p.votos) * 100) / 100; }
+        return lista;
+      }, []),
     fuente: { nombre: txt(v?.fuente?.nombre, 80) || 'Ministerio del Interior (escrutinio provisional)',
       url: /^https:\/\/\S+$/.test(v?.fuente?.url || '') ? v.fuente.url.slice(0, 300) : 'https://resultados.29neleccionesgenerales.com/' },
     // «Últimas horas»: lo que ha ido pasando en el día, la más nueva primero (máx. 12)

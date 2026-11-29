@@ -549,25 +549,19 @@
       ${!enFlash && (r.participacion || []).length ? `<div class="rc-part"><h3>Participación</h3><ul>${r.participacion.map((x) => `<li><span>${esc(x.hora)}</span><b>${pctTxt(x.pct)}</b>${x.pct2023 != null ? `<small>En 2023: ${pctTxt(x.pct2023)}</small>` : ''}</li>`).join('')}</ul></div>` : ''}
       <p class="rc-fuente">Fuente: <a href="${enlace(r.fuente?.url) || '#'}" target="_blank" rel="noopener">${esc(r.fuente?.nombre || 'Ministerio del Interior')}</a>${r.fase === 'final' ? '' : '. Escrutinio provisional: puede cambiar'}${enFlash ? '' : '. Escaños de 2023: los oficiales de la Junta Electoral Central, solo cuando es la misma candidatura (Frente Amplio, Podemos y Compromís iban juntos en Sumar)'}.</p>`;
   }
-  // Antes de los resultados, para que el bloque no esté vacío: el Congreso de 2023 (claramente rotulado),
-  // las cifras clave del 29N y la agenda del día. Fuentes: Junta Electoral Central (escaños de 2023),
-  // BOE de 3/11/2026 (534 candidaturas al Congreso) y EFE (61.033 mesas).
-  const CONGRESO_2023 = { partidos: [['PP', '#1d84ce', 137], ['PSOE', '#e30613', 121], ['VOX', '#63be21', 33], ['SUMAR', '#e51c55', 31],
-    ['ERC', '#ffb232', 7], ['JUNTS', '#00c3b2', 7], ['EH BILDU', '#b5cf18', 6], ['PNV', '#008000', 5], ['BNG', '#76b3dd', 1],
-    ['CCa', '#ffd700', 1], ['UPN', '#0f3b84', 1]].map(([siglas, color, escanos]) => ({ siglas, color, escanos })) };
+  // Antes de los resultados, para que el bloque no esté vacío: el hemiciclo en gris (350 escaños por
+  // repartir; con los colores de 2023 parecía que ya había resultado), las cifras clave del 29N y la
+  // agenda del día. Fuentes: BOE de 3/11/2026 (534 candidaturas al Congreso) y Ministerio (61.033 mesas).
   const AGENDA_29N = [['09:00', 'Abren los colegios'], ['14:30', 'Primer avance de participación'], ['18:30', 'Segundo avance de participación'],
     ['20:00', 'Cierran los colegios (en Canarias, a las 21:00 peninsular)'], ['20:30', 'Primeros resultados del escrutinio, aquí en directo']];
   function previoHTML(enFlash) {
     const ahora = new Date().toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: ZONA });
     const hoy29 = new Date().toLocaleDateString('en-CA', { timeZone: ZONA }) === '2026-11-29';
     const agenda = AGENDA_29N.map(([h, t]) => `<li class="${hoy29 && ahora >= h ? 'hecho' : ''}"><time>${h}</time><span>${esc(t)}</span></li>`).join('');
-    const leyenda = CONGRESO_2023.partidos.filter((p) => p.escanos >= (enFlash ? 5 : 1))
-      .map((p) => `<li style="--c:${p.color}"><i aria-hidden="true"></i>${esc(p.siglas)} <b>${p.escanos}</b></li>`).join('');
     return `<div class="rc-2023-caja">
-        <h3>Así quedó el Congreso en 2023</h3>
-        <div class="rc-hemi rc-hemi-2023">${hemicicloHTML(CONGRESO_2023, 'rc-2023', 'Congreso salido de las elecciones de 2023')}<p class="rc-mayoria"><b>176</b> mayoría absoluta</p></div>
-        <ul class="rc-leyenda">${leyenda}</ul>
-        <p class="rc-nota">Sumar (31) incluía entonces a los partidos que hoy van en Frente Amplio, Podemos y Compromís.</p>
+        <h3>350 escaños en juego</h3>
+        <div class="rc-hemi rc-hemi-2023">${hemicicloHTML({ partidos: [] }, 'rc-2023 rc-vacio', 'Hemiciclo del Congreso: 350 escaños, aún sin repartir')}<p class="rc-mayoria"><b>176</b> mayoría absoluta</p></div>
+        <p class="rc-nota">El hemiciclo se irá llenando con el escrutinio, a partir de las 20:00.</p>
       </div>
       <ul class="rc-cifras">
         <li><b>350</b><span>escaños</span></li>
@@ -603,7 +597,7 @@
     if (!r?.activo || !['todo', 'elecciones'].includes(estado.cat)) return '';
     return enFlash
       ? `<section class="slide" id="s-recuento" aria-label="29N en directo"><div class="carta recuento rc-flash" data-recuento>${recuentoInterior(r, true)}</div></section>`
-      : `<section class="recuento" data-recuento aria-label="29N en directo">${recuentoInterior(r, false)}</section>`;
+      : `<section class="recuento" id="s-recuento" data-recuento aria-label="29N en directo">${recuentoInterior(r, false)}</section>`;
   }
   // El resumen pequeño dentro de la tarjeta de la fecha (Flash). Al tocarlo, baja a la tarjeta fijada.
   function miniRecuentoHTML() {
@@ -758,7 +752,7 @@
       <div class="dia-izq">
         <h1>${esc(fechaLarga())}</h1>
         <p class="lema">Lo importante de hoy, en corto y con fuentes. <span>Edición ${edicionActual()}</span></p>
-        ${cuentaHTML()}
+        ${estado.datos?.recuento?.activo && estado.cat === 'todo' ? miniRecuentoHTML() : cuentaHTML()}
       </div>
       <div>${momentosHTML()}</div>
     </section>`;
@@ -785,10 +779,10 @@
       bloqueHTML(k, ns, c && k === c.seccion ? extraCita : '') + (i === 1 ? publiHTML('portada') : '')).join('');
 
     return `<div class="lista">
+      ${diaHTML()}
       ${ultimaHoraHTML(false)}
       ${recuentoHTML(false)}
       ${cintaHTML()}
-      ${diaHTML()}
       ${apertura ? `<div class="apertura">${tarjetaHTML(apertura, true)}${rioHTML()}</div>` : ''}
       ${html}
       ${bloques.length < 2 ? publiHTML('portada') : ''}

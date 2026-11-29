@@ -1391,3 +1391,4 @@ main.arrastrando { will-change: transform, opacity; }
   .recuento:not(.rc-flash) .rc-previo { grid-template-columns: 1fr; }
   .recuento:not(.rc-flash) .rc-previo > *, .recuento:not(.rc-flash) .rc-previo > .rc-2023-caja { grid-column: 1; grid-row: auto; }
 }
+.rc-vacio circle { fill: color-mix(in srgb, var(--suave) 30%, var(--sup)); }

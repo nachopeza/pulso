@@ -1,0 +1,12 @@
+# Worker aparte (no es parte de la web): cada minuto pide a la web que lea los datos del Ministerio
+# del Interior y actualice el bloque «Recuento 29N». Solo hace falta en noches electorales.
+# Publicarlo: cd recuento && npx wrangler deploy
+# Su clave: npx wrangler secret put CLAVE < ~/.pulso-agente-key   (la misma AGENTE_KEY de la web)
+# Apagarlo cuando acabe la noche: npx wrangler delete   (o quitar el cron y volver a publicar)
+name = "pulso-recuento"
+main = "recuento.js"
+compatibility_date = "2026-10-01"
+workers_dev = false
+
+[triggers]
+crons = ["* * * * *"]

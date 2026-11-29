@@ -496,7 +496,7 @@ export const PARTIDOS_29N = [
   { siglas: 'PP', nombre: 'Partido Popular', color: '#1d84ce', escanos2023: 137, alias: ['UPN-PP', 'UPN', 'PARTIDO POPULAR'] },
   { siglas: 'PSOE', nombre: 'Partido Socialista Obrero Español', color: '#e30613', escanos2023: 121, alias: ['PSC', 'PSC-PSOE', 'PSOE-PSC'] },
   { siglas: 'VOX', nombre: 'Vox', color: '#63be21', escanos2023: 33, alias: [] },
-  { siglas: 'FA', nombre: 'Frente Amplio', color: '#f2552c', escanos2023: null, alias: ['FRENTE AMPLIO', 'SUMAR', 'C-DEM', 'COMUNS'] },
+  { siglas: 'FA', nombre: 'Frente Amplio', color: '#f2552c', escanos2023: null, alias: ['FRENTE AMPLIO', 'SUMAR', 'C-DEM', 'COMUNS', 'CHA-IU-MS-FRENTE AMPLIO', 'FRENTE AMPLIO - FRONTE AMPLA'] },
   { siglas: 'PODEMOS', nombre: 'Podemos', color: '#6b2d84', escanos2023: null, alias: ['PODEM'] },
   { siglas: 'SALF', nombre: 'Se Acabó La Fiesta', color: '#b07a3a', escanos2023: null, alias: ['SE ACABO LA FIESTA'] },
   { siglas: 'ERC', nombre: 'Esquerra Republicana de Catalunya', color: '#ffb232', escanos2023: 7, alias: [] },
@@ -504,9 +504,9 @@ export const PARTIDOS_29N = [
   { siglas: 'EH BILDU', nombre: 'Euskal Herria Bildu', color: '#b5cf18', escanos2023: 6, alias: ['BILDU', 'EHBILDU'] },
   { siglas: 'PNV', nombre: 'EAJ-PNV', color: '#008000', escanos2023: 5, alias: ['EAJ-PNV', 'EAJ PNV', 'EAJPNV'] },
   { siglas: 'BNG', nombre: 'Bloque Nacionalista Galego', color: '#76b3dd', escanos2023: 1, alias: [] },
-  { siglas: 'CCa', nombre: 'Coalición Canaria-Municipalistas Primero Canarias', color: '#ffd700', escanos2023: 1, alias: ['CCA-1ºCAN', 'CCA-1CAN', 'CC', 'COALICION CANARIA'] },
+  { siglas: 'CCa', nombre: 'Coalición Canaria-Municipalistas Primero Canarias', color: '#ffd700', escanos2023: 1, alias: ['CCA-1ºCAN', 'CCA-1CAN', '1.ºCAN-CCA', '1ºCAN-CCA', 'CC', 'COALICION CANARIA'] },
   { siglas: 'COMPROMÍS', nombre: 'Compromís: Front Valencià', color: '#ef7d00', escanos2023: null, alias: ['COMPROMIS', 'COMPROMIS-EUPV-PODEM-ERPV'] },
-  { siglas: 'UPC', nombre: 'Unidad del Pueblo Canario', color: '#c2185b', escanos2023: null, alias: ['UNIDAD DEL PUEBLO CANARIO'] },
+  { siglas: 'UPC', nombre: 'Unidad del Pueblo Canario', color: '#c2185b', escanos2023: null, alias: ['UNIDAD DEL PUEBLO CANARIO', 'NC-BC, PODEMOS, IU, SUMAR', 'NC-BC'] },
   { siglas: 'ARA MÉS', nombre: 'Ara Més-Front Ampli', color: '#f4a300', escanos2023: null, alias: ['ARA MES', 'ARA MES-EU-MS'] },
   { siglas: 'GBAI', nombre: 'Geroa Bai', color: '#2e8b57', escanos2023: null, alias: ['GEROA BAI'] },
   { siglas: 'ADELANTE', nombre: 'Adelante Andalucía', color: '#1e9e47', escanos2023: null, alias: ['ADELANTE ANDALUCIA'] }
@@ -565,6 +565,9 @@ export function limpiarRecuento(v, antes = null) {
     fuente: { nombre: txt(v?.fuente?.nombre, 80) || 'Ministerio del Interior (escrutinio provisional)',
       url: /^https:\/\/\S+$/.test(v?.fuente?.url || '') ? v.fuente.url.slice(0, 300) : 'https://resultados.29neleccionesgenerales.com/' },
     // «Últimas horas»: lo que ha ido pasando en el día, la más nueva primero (máx. 12)
+    automatico: v?.automatico !== false,  // si es false, el Worker no actualiza con los datos del Ministerio
+    mesas: num(v?.mesas, 0, 100),  // % de mesas constituidas por la mañana (Ministerio)
+    envios: txt(v?.envios, 40),    // números de envío del Ministerio: si no cambian, no hay nada nuevo
     novedades: (Array.isArray(v?.novedades) ? v.novedades : []).map((x) => ({ hora: txt(x?.hora, 5), texto: txt(x?.texto, 160) }))
       .filter((x) => x.texto).slice(0, 12),
     actualizado: Date.now()
@@ -587,6 +590,7 @@ function notasAutomaticas(previo, r) {
   const notas = [];
   const top = () => [...r.partidos].sort((a, b) => b.escanos - a.escanos).filter((p) => p.escanos > 0).slice(0, 4)
     .map((p) => `${p.siglas} ${p.escanos}`).join(' · ');
+  if (r.mesas != null && antes.mesas == null) notas.push({ hora, texto: `Constituidas el ${pct(r.mesas)} de las mesas electorales.` });
   for (const p of r.participacion) {
     const viejo = (antes.participacion || []).find((x) => x.hora === p.hora);
     if (!viejo || viejo.pct !== p.pct) notas.push({ hora, texto: `Participación${/^\d/.test(p.hora) ? ` a las ${p.hora}` : ` ${p.hora.toLowerCase()}`}: ${pct(p.pct)}${p.pct2023 != null ? ` (en 2023, ${pct(p.pct2023)})` : ''}.` });
@@ -601,4 +605,63 @@ export async function leerRecuento(env) {
   const f = await env.DB.prepare("SELECT valor FROM ajustes WHERE clave = 'recuento'").first();
   const r = f?.valor ? JSON.parse(f.valor) : null;
   return r?.activo ? prepararRecuento(r) : null;
+}
+
+// ---------- Datos del Ministerio del Interior (resultados.29neleccionesgenerales.com) ----------
+// La web oficial de resultados se alimenta de un servicio público en JSON. Lo leemos tal cual:
+//   /backend-difu/nomenclator/getPartidosColorAgrup → catálogo de candidaturas (siglas, nombre, color)
+//   /backend-difu/scope/data/getScopeData/<ámbito>/1/2/<momento>/0 → datos de España
+//      (ámbito de España: 00000000000000000000000b; elección 2 = Congreso; momento 0 = día, 1 = noche)
+// y lo convertimos al formato del bloque «Recuento 29N». Lo llama cada minuto el Worker pulso-recuento.
+export const MINISTERIO = 'https://resultados.29neleccionesgenerales.com';
+const AMBITO_ESPANA = '00000000000000000000000b';
+const CABECERAS_MIN = {
+  'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+  Referer: `${MINISTERIO}/`, Accept: 'application/json', 'Accept-Language': 'es-ES,es;q=0.9'
+};
+async function pedirMinisterio(ruta) {
+  const r = await fetch(MINISTERIO + ruta, { headers: CABECERAS_MIN, cf: { cacheTtl: 0 } });
+  const t = await r.text();
+  if (!r.ok || !t.trim().startsWith('{')) throw new Error(`Ministerio ${ruta}: ${r.status}`);
+  return JSON.parse(t);
+}
+const horaUTCaMadrid = (iso) => (iso ? isoMadrid(Date.parse(iso)).slice(11, 16) : '');
+export async function leerMinisterio() {
+  const [catalogo, dia, noche] = await Promise.all([
+    pedirMinisterio('/backend-difu/nomenclator/getPartidosColorAgrup'),
+    pedirMinisterio(`/backend-difu/scope/data/getScopeData/${AMBITO_ESPANA}/1/2/0/0`),
+    pedirMinisterio(`/backend-difu/scope/data/getScopeData/${AMBITO_ESPANA}/1/2/1/0`)
+  ]);
+  // Candidaturas de 2026 por código de agrupación
+  const conv = (catalogo.elecciones || []).find((e) => e.eleccion === 2)?.convocatoria?.['11-26']?.partidos || {};
+  const agrup = {};
+  for (const [cod, p] of Object.entries(conv)) if (!agrup[p.agrupacion] || cod === p.agrupacion) agrup[p.agrupacion] = p;
+  const ap = dia.scope?.apertura;
+  const av = dia.scope?.avances;
+  const es = noche.scope?.escrutinio;
+  const pro = (x) => x?.pro ?? 0;
+  const participacion = (av?.avances || []).filter((a) => pro(a.participacion) > 0).map((a) => ({
+    hora: a.hora, pct: pro(a.participacion), pct2023: a.avancesAnt?.[0]?.participacion?.pro ?? null
+  }));
+  const escrutado = pro(es?.porcCensoNocheEscrutado) || pro(es?.porcMesasEscrutadas);
+  const hayEscrutinio = (es?.envio || 0) > 0 && escrutado > 0;
+  if (hayEscrutinio && escrutado >= 99.9) {
+    participacion.push({ hora: 'Final', pct: pro(es.participacion), pct2023: es.escrutinioAnt?.[0]?.participacion?.def ?? 66.59 });
+  }
+  const partidos = hayEscrutinio ? (es.partidos || []).filter((p) => pro(p.cargos) > 0 || pro(p.porcentaje) >= 1).map((p) => {
+    const c = agrup[p.codigo] || {};
+    return { siglas: c.siglas || `Candidatura ${p.codigo}`, nombre: c.nombre || '', color: c.color, escanos: pro(p.cargos), votos: pro(p.porcentaje) };
+  }) : undefined;
+  const fecha = hayEscrutinio ? es.fecha?.pro : (av?.envio > 0 ? av.fecha?.pro : ap?.fecha?.pro);
+  return {
+    activo: true,
+    fase: hayEscrutinio ? (escrutado >= 100 ? 'final' : 'escrutinio') : 'participacion',
+    hora: horaUTCaMadrid(fecha),
+    escrutado: hayEscrutinio ? escrutado : 0,
+    mesas: ap?.envio > 0 ? pro(ap.porcMesasAbiertas) : null,
+    participacion,
+    ...(partidos ? { partidos } : {}),
+    envios: `${ap?.envio || 0}-${av?.envio || 0}-${es?.envio || 0}`,
+    fuente: { nombre: 'Ministerio del Interior (escrutinio provisional)', url: `${MINISTERIO}/` }
+  };
 }

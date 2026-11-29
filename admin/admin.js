@@ -897,6 +897,7 @@
       <form id="f-recuento">
         <fieldset ${pub ? '' : 'disabled'} style="border:0;padding:0;margin:0">
         <label class="casilla" style="margin-bottom:12px"><input type="checkbox" id="r-activo" ${v.activo ? 'checked' : ''}> <span><b>Que se vea en la web</b> (portada, Flash y sección 29N)</span></label>
+        <label class="casilla" style="margin-bottom:12px"><input type="checkbox" id="r-auto" ${v.automatico !== false ? 'checked' : ''}> <span><b>Datos automáticos del Ministerio</b> <span class="ayuda">cada minuto se leen de la web oficial de resultados. Quítalo solo si tienes que escribir a mano (si no, se pisaría lo que pongas)</span></span></label>
         <div class="dos">
           <div class="campo"><label for="r-fase">Momento</label><select id="r-fase">
             <option value="participacion" ${v.fase === 'participacion' ? 'selected' : ''}>Antes de las 20:00 (participación)</option>
@@ -931,7 +932,7 @@
     const leer = () => {
       caja.querySelectorAll('[data-k]').forEach((el) => { partidos[el.dataset.i][el.dataset.k] = el.value.trim(); });
       caja.querySelectorAll('[data-part]').forEach((el) => { part[el.dataset.i][el.dataset.part] = el.value.trim(); });
-      Object.assign(v, { activo: $('#r-activo').checked, fase: $('#r-fase').value, escrutado: $('#r-escrutado').value.trim(), hora: $('#r-hora').value.trim(),
+      Object.assign(v, { activo: $('#r-activo').checked, automatico: $('#r-auto').checked, fase: $('#r-fase').value, escrutado: $('#r-escrutado').value.trim(), hora: $('#r-hora').value.trim(),
         novedades: $('#r-novedades').value.split('\n').map((l) => l.trim()).filter(Boolean)
           .map((l) => { const m = l.match(/^(\d{1,2}:\d{2})\s+(.*)$/); return m ? { hora: m[1], texto: m[2] } : { hora: '', texto: l }; }) });
     };

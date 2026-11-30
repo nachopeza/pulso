@@ -1517,3 +1517,8 @@ main.arrastrando { will-change: transform, opacity; }
   .recuento .rc-izq { grid-template-columns: 1fr; }
 }
 .rc-centro b, .rc-flash .rc-centro b { font-size: 8.4cqw; }
+
+/* «Lo último»: misma tanda, misma hora una sola vez; las siguientes cuelgan con una línea fina */
+.rio li.misma-hora time { position: relative; }
+.rio li.misma-hora time::before { content: ""; position: absolute; left: 6px; top: -11px; bottom: -11px; width: 2px; border-radius: 1px; background: var(--linea); }
+.rio li.misma-hora:has(+ li:not(.misma-hora)) time::before, .rio li.misma-hora:last-child time::before { bottom: 50%; }

@@ -430,11 +430,18 @@
   }
 
   // "Lo último": columna con las noticias más recientes, con su hora (como un teletipo)
+  // «Lo último»: las noticias de una misma edición salen a la vez, así que la hora se pone una sola
+  // vez, en la primera de cada tanda; las demás cuelgan de ella con una línea fina.
   function rioHTML() {
+    let anterior = '';
     const items = recientes().slice(0, 6).map((n) => {
       const c = cat(n);
-      return `<li data-cat="${c}">
-        <time datetime="${esc(n.fecha)}">${hora(n.fecha)}</time>
+      const cuando = n.actualizada || n.fecha;
+      const h = hora(cuando);
+      const misma = h === anterior;
+      anterior = h;
+      return `<li data-cat="${c}" class="${misma ? 'misma-hora' : ''}">
+        <time datetime="${esc(cuando)}"${misma ? ' aria-hidden="true"' : ''}>${misma ? '' : h}</time>
         <a href="/noticia/${esc(n.id)}"><span class="mini">${CATS[c]}</span>${esc(n.titular)}</a>
       </li>`;
     }).join('');

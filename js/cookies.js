@@ -23,7 +23,7 @@
   const estilos = `
   .pc-fondo { position: fixed; inset: 0; z-index: 2147483000; background: rgb(0 0 0 / 0.45); display: grid; align-items: end; justify-items: center; padding: 16px; padding-bottom: max(16px, env(safe-area-inset-bottom)); animation: pc-aparece 0.25s ease-out; }
   .pc-caja { width: min(100%, 560px); background: #141414; color: #f3f3f0; border: 3px solid #ffd400; border-radius: 22px; padding: 24px; display: grid; gap: 14px; box-shadow: 0 18px 50px rgb(0 0 0 / 0.35); font-family: inherit; animation: pc-sube 0.4s cubic-bezier(.3, 1.35, .5, 1); }
-  .pc-etq { justify-self: start; background: #ffd400; color: #141414; font-weight: 800; font-size: 13px; letter-spacing: 0.06em; text-transform: uppercase; padding: 5px 10px; border-radius: 6px; }
+  .pc-etq { justify-self: start; background: #ffd400; color: #141414; font-weight: 800; font-size: 14px; padding: 5px 12px; border-radius: 999px; }
   .pc-tit { margin: 0; font-size: clamp(22px, 5vw, 28px); line-height: 1.1; font-weight: 800; font-stretch: 115%; }
   .pc-txt { margin: 0; font-size: 15.5px; line-height: 1.5; color: rgb(243 243 240 / 0.85); }
   .pc-txt a { color: #ffd400; }

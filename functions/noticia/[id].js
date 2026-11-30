@@ -64,10 +64,10 @@ export async function onRequestGet({ env, params }) {
     ]
   };
 
-  const cuerpo = `<article class="art">
+  const cuerpo = `<article class="art" data-cat="${c}">
     <p class="art-etq" data-cat="${c}"><a href="/hemeroteca/${diaMadrid(publicada)}">${esc(CATS[c])}</a></p>
     <h1>${esc(f.titular)}</h1>
-    <p class="fecha"><time datetime="${isoMadrid(publicada)}">${esc(fechaHora(publicada))}</time>${actualizada ? ` · Actualizada a las ${esc(hora(actualizada))}` : ''}</p>
+    <p class="fecha"><time datetime="${isoMadrid(publicada)}">${esc(fechaHora(publicada))}</time>${actualizada && actualizada - publicada > 10 * 60000 ? `. Actualizada a las ${esc(hora(actualizada))}` : ''}</p>
     ${nueva ? `<div class="resumen"><p><b>Hay una versión más reciente:</b> <a href="/noticia/${esc(nueva.id)}">${esc(nueva.titular)}</a></p></div>` : ''}
     ${d.entradilla ? `<p class="entradilla">${esc(d.entradilla)}</p>` : ''}
     ${figura}
@@ -75,7 +75,7 @@ export async function onRequestGet({ env, params }) {
     ${d.porque ? `<p class="porque"><b>Por qué te importa.</b> ${esc(d.porque)}</p>` : ''}
     ${d.correccion ? `<p class="porque"><b>Corrección.</b> ${esc(d.correccion)}</p>` : ''}
     ${titulares ? `<h2>Cómo lo titulan</h2><ul class="titulares">${titulares}</ul>` : ''}
-    ${fuentes ? `<h2>Fuentes</h2><ul>${fuentes}</ul>` : ''}
+    ${fuentes ? `<h2>Fuentes</h2><ul class="puntos fuentes-lista">${fuentes}</ul>` : ''}
     <p class="firma">Redactado por pulso a partir de las fuentes citadas. <a href="/aviso-legal.html">Cómo trabajamos</a>.</p>
     <p class="art-acciones"><a class="btn" href="/#${esc(f.id)}">Abrir en pulso para comentar o guardar</a></p>
   </article>

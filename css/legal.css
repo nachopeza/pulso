@@ -167,7 +167,9 @@ a:focus-visible { outline: 3px solid var(--marca); outline-offset: 2px; border-r
 .art-foto img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 12px; background: var(--sup); }
 .art-foto figcaption { font-size: 13px; color: var(--suave); margin-top: 6px; }
 .art-foto figcaption a { color: inherit; }
-.puntos li { margin-bottom: 10px; }
+.puntos { list-style: none; padding: 0; }
+.puntos li { position: relative; padding-left: 22px; margin-bottom: 10px; }
+.puntos li::before { content: ""; position: absolute; left: 2px; top: 0.6em; width: 9px; height: 9px; border-radius: 2px; background: var(--c, var(--tinta)); }
 .porque { background: var(--sup); border-radius: 12px; padding: 14px 18px; }
 .titulares { list-style: none; padding: 0; }
 .titulares li { padding: 10px 0; border-bottom: 1px solid var(--linea); }
@@ -200,3 +202,5 @@ a:focus-visible { outline: 3px solid var(--marca); outline-offset: 2px; border-r
 .publi-etq { font-size: 11px; font-weight: 650; letter-spacing: 0.06em; text-transform: uppercase; color: var(--suave); }
 .publi-ads:not(:has(ins[data-ad-status="filled"])) { height: 0; margin: 0; padding: 0; border: 0; overflow: hidden; }
 .publi-ads ins[data-ad-status="unfilled"] { display: none !important; }
+
+.fuentes-lista li::before { background: var(--suave); }

@@ -574,7 +574,7 @@
           <b>${pctTxt(x.pct)}</b>${x.pct2023 != null ? `<small>2023: ${pctTxt(x.pct2023)}</small>` : '<small></small>'}</li>`).join('')}</ul></div>` : ''}`;
   }
   const UN_DECIMAL = new Intl.NumberFormat('es-ES', { maximumFractionDigits: 1 });
-  const centroHTML = (r) => `<b>${UN_DECIMAL.format(r.escrutado)} %</b><span>${r.fase === 'final' ? 'escrutado, final' : 'escrutado'}</span>`;
+  const centroHTML = (r) => `<b>${UN_DECIMAL.format(Math.floor(r.escrutado * 10) / 10)} %</b><span>escrutado</span>`;
   // Antes de los resultados, para que el bloque no esté vacío: el hemiciclo en gris (350 escaños por
   // repartir; con los colores de 2023 parecía que ya había resultado), las cifras clave del 29N y la
   // agenda del día. Fuentes: BOE de 3/11/2026 (534 candidaturas al Congreso) y Ministerio (61.033 mesas).

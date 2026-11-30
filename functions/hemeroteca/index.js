@@ -20,7 +20,7 @@ export async function onRequestGet({ env }) {
     if (!porMes.has(mes)) porMes.set(mes, []);
     porMes.get(mes).push([dia, n]);
   }
-  const nombreMes = (m) => new Date(`${m}-15T12:00:00Z`).toLocaleDateString('es-ES', { month: 'long', year: 'numeric' });
+  const nombreMes = (m) => { const t = new Date(`${m}-15T12:00:00Z`).toLocaleDateString('es-ES', { month: 'long', year: 'numeric' }); return t[0].toUpperCase() + t.slice(1); };
   const nombreDia = (d) => new Date(`${d}T12:00:00Z`).toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric', timeZone: 'UTC' });
 
   const meses = [...porMes].map(([mes, dias]) => `<section><h2>${esc(nombreMes(mes))}</h2>

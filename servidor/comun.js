@@ -547,7 +547,8 @@ export function prepararRecuento(r) {
   if (!r) return r;
   const partidos = normalizarPartidos(r.partidos);
   const sinDatos = !partidos.some((p) => p.escanos > 0) && !(r.escrutado > 0);
-  return { ...r, partidos, novedades: sinRepetidas(r.novedades || []), fase: r.fase !== 'participacion' && sinDatos ? 'participacion' : r.fase };
+  const fase = r.fase !== 'participacion' && sinDatos ? 'participacion' : (r.fase === 'escrutinio' && r.escrutado >= 99.9 ? 'final' : r.fase);
+  return { ...r, partidos, novedades: sinRepetidas(r.novedades || []), fase };
 }
 
 // antes: lo que había guardado. Sirve para apuntar solas las «Últimas horas» (ver notasAutomaticas).
@@ -670,7 +671,7 @@ export async function leerMinisterio() {
   const fecha = hayEscrutinio ? es.fecha?.pro : (av?.envio > 0 ? av.fecha?.pro : ap?.fecha?.pro);
   return {
     activo: true,
-    fase: hayEscrutinio ? (escrutado >= 100 ? 'final' : 'escrutinio') : 'participacion',
+    fase: hayEscrutinio ? (escrutado >= 99.9 ? 'final' : 'escrutinio') : 'participacion',
     hora: horaUTCaMadrid(fecha),
     escrutado: hayEscrutinio ? escrutado : 0,
     mesas: ap?.envio > 0 ? pro(ap.porcMesasAbiertas) : null,

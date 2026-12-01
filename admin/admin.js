@@ -158,6 +158,8 @@
   $('#abrir-menu').addEventListener('click', () => menu(!document.body.classList.contains('menu-abierto')));
   $('#velo').addEventListener('click', () => menu(false));
   addEventListener('keydown', (e) => { if (e.key === 'Escape' && document.body.classList.contains('menu-abierto')) menu(false); });
+  // Escape también cierra el panel de una pieza en Redes (si no hay un diálogo abierto)
+  addEventListener('keydown', (e) => { if (e.key === 'Escape' && !document.querySelector('dialog[open]')) document.querySelector('[data-cerrar-cajon]')?.click(); });
 
   // Contadores del menú: lo que tienes pendiente en Hoy y en Redes
   function ponerCuenta(cual, n) {
@@ -191,7 +193,7 @@
       else a.removeAttribute('aria-current');
     });
     const vistas = { hoy: vistaHoy, noticias: vistaNoticias, editar: () => vistaEditor(decodeURIComponent(arg || '')),
-      nueva: () => vistaEditor(null), portada: vistaPortada, publicidad: vistaPublicidad, comentarios: () => vistaComentarios(arg), momentos: vistaMomentos, redes: () => vistaRedes(arg), usuarios: vistaUsuarios, estadisticas: () => vistaEstadisticas(arg) };
+      nueva: () => vistaEditor(null), portada: vistaPortada, publicidad: vistaPublicidad, comentarios: () => vistaComentarios(arg), momentos: vistaMomentos, redes: () => vistaRedes(arg, location.hash.split('/')[3]), usuarios: vistaUsuarios, estadisticas: () => vistaEstadisticas(arg) };
     const f = vistas[nombre] || vistaHoy;
     vista.onclick = null; vista.oninput = null; vista.onchange = null; vista.onsubmit = null;   // los que deja puestos la vista anterior
     try {
@@ -1326,17 +1328,26 @@ Escrutado: 98 %">${esc((v.detalle || []).join('\n'))}</textarea></div>
     document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
   }
 
-  // La escaleta se lee como un periódico: día → tanda (mañana, tarde, noche) → publicación (una hora, un tema)
-  // → cómo va en cada red. Cada tanda se aprueba sola 10 minutos después de llegar si nadie la para.
-  const ORDEN_TANDAS = ['manana', 'tarde', 'noche', 'manual'];
-  const abiertas = new Set();   // publicaciones desplegadas (se mantienen al repintar)
+  // La escaleta como un planificador (al estilo de Buffer o Metricool): el día en una cuadrícula,
+  // franjas (mañana, tarde, noche) en filas y canales en columnas. Cada pieza es una tarjeta corta;
+  // al tocarla se abre a la derecha con el texto entero y lo que se puede hacer con ella.
+  // Cada escaleta que llega se aprueba sola 10 minutos después si nadie la para.
+  const FRANJAS = [
+    ['manana', 'Mañana', 'hasta las 14:00', (h) => h && h < '14:00'],
+    ['tarde', 'Tarde', '14:00 a 20:30', (h) => h >= '14:00' && h < '20:30'],
+    ['noche', 'Noche', 'desde las 20:30', (h) => h >= '20:30'],
+    ['sinhora', 'Sin hora', 'ponles una para que salgan', (h) => !h]
+  ];
+  const ORDEN_REDES = ['bluesky', 'x', 'tiktok', 'instagram'];
+  let piezaAbierta = null;   // la pieza que se ve en el panel lateral (se mantiene al repintar)
   const cuentaAtras = (ms) => {
     const min = Math.ceil((ms - Date.now()) / 60000);
-    return min > 0 ? `a las ${hora(ms)} (en ${min} min)` : 'en unos minutos';
+    return min > 0 ? `a las ${hora(ms)}, en ${min} min` : 'en unos minutos';
   };
-  const ESTADO_CORTO = { revisar: 'Por revisar', cambiar: 'Cambiar', descartada: 'Descartada', publicada: 'Publicada' };
 
-  async function vistaRedes(diaPedido) {
+  // #/redes/2026-12-02/15 abre ese día con la pieza 15 ya abierta (para enlazarla desde Hoy o un email)
+  async function vistaRedes(diaPedido, piezaPedida) {
+    if (/^\d+$/.test(piezaPedida || '')) piezaAbierta = Number(piezaPedida);
     const d = await api(`admin/redes${/^\d{4}-\d{2}-\d{2}$/.test(diaPedido || '') ? `?dia=${diaPedido}` : ''}`);
     const pub = puedePublicar();
     const hoy = hoyMadrid(), esHoy = d.dia === hoy, ya = ahoraMadrid();
@@ -1344,155 +1355,139 @@ Escrutado: 98 %">${esc((v.detalle || []).join('\n'))}</textarea></div>
     const esc_ = d.escaleta || {};
     const alertas = [...new Set(Object.keys(TANDAS).flatMap((t) => esc_[t]?.alertas || []))];
     const tarde = (p) => d.dia < hoy || (esHoy && p.hora && p.hora <= ya);
-    const solas = redesSolas(d), nSolas = nombresRedes(solas);
+    const solas = redesSolas(d);
     const enX = xAMano(d).sort((a, b) => (a.hora || '').localeCompare(b.hora || ''));
-    // Avisos de conexión con Buffer
     const faltan = ['bluesky', 'x'].filter((k) => !solas.includes(k));
     const avisoBuffer = !d.buffer?.clave
-      ? 'Bluesky y X todavía no salen solos por Buffer: falta el secreto BUFFER_KEY en Cloudflare.'
+      ? 'Bluesky y X no salen solos: falta conectar Buffer (secreto BUFFER_KEY en Cloudflare).'
       : faltan.length ? `Buffer no tiene conectada la cuenta de ${nombresRedes(faltan)}: esas piezas se publican a mano.` : '';
+    if (piezaAbierta && !d.piezas.some((p) => p.id === piezaAbierta)) piezaAbierta = null;
 
-    // Etiqueta corta del estado de una pieza en su red (lo que se ve sin abrir nada)
-    function estadoRed(p) {
-      if (p.estado === 'aprobada') {
-        if (p.red === 'tiktok' && !p.video) return ['Falta vídeo', 'mal'];
-        if (p.momento === 'tarde') return ['No salió', 'mal'];
-        if (p.momento === 'sin-hora') return ['Sin hora', 'mal'];
-        if (p.momento === 'toca') return ['Saliendo', 'prog'];
-        if (solas.includes(p.red)) return ['Programada', 'prog'];
-        return [tarde(p) ? 'Publícala tú' : 'Aprobada', tarde(p) ? 'mal' : 'prog'];
-      }
-      if (p.estado === 'revisar' && p.auto_en) return ['Se aprueba sola', 'auto'];
-      return [ESTADO_CORTO[p.estado], { revisar: 'rev', cambiar: 'mal', descartada: 'desc', publicada: 'ok' }[p.estado]];
+    // Estado de una pieza en una palabra, con su color: [texto, clase]
+    function estadoDe(p) {
+      if (p.estado === 'publicada') return ['Publicada', 'ok'];
+      if (p.estado === 'descartada') return ['Descartada', 'desc'];
+      if (p.estado === 'cambiar') return ['Cambiar', 'mal'];
+      if (p.estado === 'revisar') return p.auto_en ? ['Se aprueba sola', 'auto'] : ['Por revisar', 'rev'];
+      if (p.red === 'tiktok' && !p.video) return ['Falta el vídeo', 'mal'];
+      if (p.momento === 'tarde') return ['No salió', 'mal'];
+      if (p.momento === 'sin-hora') return ['Sin hora', 'mal'];
+      if (p.momento === 'toca') return ['Saliendo', 'prog'];
+      if (solas.includes(p.red)) return ['Programada', 'prog'];
+      return tarde(p) ? ['Publícala tú', 'mal'] : ['Aprobada', 'prog'];
     }
-    // Publicaciones: lo mismo a la misma hora (mismo tema) en varias redes va junto
-    function publicaciones(piezas) {
-      const m = new Map();
-      for (const p of piezas) {
-        const k = `${p.hora}|${p.noticia || p.serie || p.id}`;
-        if (!m.has(k)) m.set(k, { clave: `${p.tanda}|${k}`, hora: p.hora, serie: p.serie, noticia: p.noticia, titular: p.titular_noticia, piezas: [] });
-        m.get(k).piezas.push(p);
-      }
-      return [...m.values()].sort((a, b) => (a.hora || '99').localeCompare(b.hora || '99'));
-    }
-    const primeraLinea = (t) => recorte(String(t || '').split('\n').find((l) => l.trim() && !/^https?:\/\//.test(l.trim())) || t, 110);
+    // De qué va una pieza, sin enlaces ni emojis de señalar
+    const resumenTexto = (t) => recorte(String(t || '').replace(/https?:\/\/\S+/g, '').replace(/[👇👉]/gu, '').replace(/\s+/g, ' ').trim(), 140);
 
-    function fila(g) {
-      const vivas = g.piezas.filter((p) => p.estado !== 'descartada');
-      const hecha = vivas.length && vivas.every((p) => p.estado === 'publicada');
-      const atencion = g.piezas.some((p) => estadoRed(p)[1] === 'mal');
-      const pasada = tarde(g);
-      const abierta = abiertas.has(g.clave) || atencion && !hecha;
-      const chips = g.piezas.map((p) => {
-        const [txt, cls] = estadoRed(p);
-        const dentro = `<span class="red red-${esc(p.red)}">${esc(REDES[p.red])}</span><span class="chip-estado">${esc(txt)}</span>`;
-        return p.estado === 'publicada' && p.enlace
-          ? `<a class="chip chip-${cls}" href="${esc(p.enlace)}" target="_blank" rel="noopener" title="Ver la publicación">${dentro} ↗</a>`
-          : `<span class="chip chip-${cls}">${dentro}</span>`;
-      }).join('');
-      return `<li class="pub${hecha ? ' pub-hecha' : ''}${atencion ? ' pub-atencion' : ''}${pasada && !hecha ? ' pub-pasada' : ''}">
-        <details data-grupo="${esc(g.clave)}"${abierta ? ' open' : ''}>
-          <summary>
-            <b class="pub-hora">${esc(g.hora || '--:--')}</b>
-            <span class="pub-tema">
-              ${g.serie ? `<span class="pub-serie">${esc(g.serie)}</span>` : ''}
-              <span class="pub-titulo">${esc(g.titular || primeraLinea(g.piezas[0].texto))}</span>
-            </span>
-            <span class="pub-redes">${chips}</span>
-            <span class="pub-abrir" aria-hidden="true"></span>
-          </summary>
-          <div class="pub-detalle">
-            ${g.noticia ? `<p class="pieza-noticia">Noticia: <a href="#/editar/${encodeURIComponent(g.noticia)}">${esc(g.titular || g.noticia)}</a></p>` : ''}
-            <ul class="piezas">${g.piezas.map(pieza).join('')}</ul>
-          </div>
-        </details>
-      </li>`;
-    }
+    // Columnas: los canales que tienen piezas este día (Bluesky y X siempre)
+    const redes = ORDEN_REDES.filter((r) => r === 'bluesky' || r === 'x' || d.piezas.some((p) => p.red === r));
+    const vivas = d.piezas.filter((p) => p.estado !== 'descartada');
+    const n = (f) => vivas.filter(f).length;
+    const cifras = [
+      ['Publicadas', n((p) => p.estado === 'publicada'), 'ok'],
+      ['Programadas', n((p) => p.estado === 'aprobada' && estadoDe(p)[1] === 'prog'), 'prog'],
+      ['Por aprobar', n((p) => p.estado === 'revisar'), 'auto'],
+      ['Necesitan algo', n((p) => estadoDe(p)[1] === 'mal'), 'mal']
+    ];
 
-    function bloqueTanda(t) {
-      const piezas = d.piezas.filter((p) => (p.tanda || 'manual') === t || (!TANDAS[p.tanda] && t === 'manual'));
-      if (!piezas.length && !esc_[t]?.resumen) return '';
-      const x = esc_[t] || {};
-      const revisar = piezas.filter((p) => p.estado === 'revisar');
-      const auto = revisar.filter((p) => p.auto_en).map((p) => p.auto_en);
+    // Decisiones pendientes: una línea por escaleta que aún no está aprobada
+    const decisiones = Object.keys(TANDAS).map((t) => {
+      const rev = d.piezas.filter((p) => p.tanda === t && p.estado === 'revisar');
+      if (!rev.length || !pub) return '';
+      const auto = rev.map((p) => p.auto_en).filter(Boolean);
       const cuando = auto.length ? Math.min(...auto) : null;
-      const n = (f) => piezas.filter(f).length;
-      const resumen = [
-        [n((p) => p.estado === 'publicada'), 'publicadas'],
-        [n((p) => p.estado === 'aprobada'), 'programadas'],
-        [revisar.length, 'por revisar'],
-        [n((p) => p.estado === 'cambiar'), 'con cambios']
-      ].filter(([k]) => k).map(([k, txt]) => `${k} ${txt}`).join(' · ');
-      let decision = '';
-      if (revisar.length && pub) {
-        decision = cuando
-          ? `<div class="decide decide-auto">
-              <p><b>Se aprueba sola <span data-cuenta="${cuando}">${esc(cuentaAtras(cuando))}</span></b><span>Si no dices nada, cada pieza sale a su hora.</span></p>
-              <div class="acciones"><button class="btn btn-principal" type="button" data-aceptar="${t}">Aceptar ya</button><button class="btn" type="button" data-parar="${t}">Parar, la reviso</button></div>
-            </div>`
-          : `<div class="decide decide-parada">
-              <p><b>Parada: espera tu visto bueno</b><span>${revisar.length} ${revisar.length === 1 ? 'pieza' : 'piezas'} por revisar. Corrige lo que quieras y acéptala.</span></p>
-              <div class="acciones"><button class="btn btn-principal" type="button" data-aceptar="${t}">Aceptar ${revisar.length === 1 ? 'la pieza' : `las ${revisar.length}`}</button></div>
-            </div>`;
-      }
-      // Lo que queda por salir, arriba; lo publicado, debajo y plegado. En hoy, una raya en «ahora».
-      const grupos = publicaciones(piezas);
-      let raya = !esHoy;
-      const filas = grupos.map((g) => {
-        let antes = '';
-        if (!raya && g.hora && g.hora > ya) { raya = true; antes = `<li class="ahora" aria-label="Ahora"><span>Ahora, ${ya}</span></li>`; }
-        return antes + fila(g);
-      }).join('');
-      const notas = [['resumen', ''], ['video', 'Vídeo del día'], ['comunidad', 'Comunidad'], ['ideas', 'Ideas para mañana']].filter(([k]) => x[k]);
-      return `<section class="tanda-blq${revisar.length ? ' tanda-pendiente' : ''}" id="tanda-${t}">
-        <header class="tanda-cab">
-          <h2>${esc(TANDAS[t])}</h2>
-          <span class="tanda-meta">${x.llegada ? `llegó a las ${esc(hora(x.llegada))} · ` : ''}${grupos.length} ${grupos.length === 1 ? 'publicación' : 'publicaciones'}${resumen ? ` · ${resumen}` : ''}</span>
-        </header>
-        ${decision}
-        ${notas.length ? `<details class="notas-cm"><summary>Notas del community manager</summary>
-          ${notas.map(([k, tit]) => `<p class="texto-libre">${tit ? `<b>${tit}.</b> ` : ''}${esc(x[k])}</p>`).join('')}</details>` : ''}
-        <ul class="pubs">${filas}</ul>
-      </section>`;
-    }
+      const llegada = esc_[t]?.llegada ? `, llegó a las ${hora(esc_[t].llegada)}` : '';
+      return `<div class="decision ${cuando ? 'decision-auto' : 'decision-parada'}">
+        <p><b>Escaleta ${t === 'manual' ? 'añadida a mano' : `de la ${TANDAS[t].toLowerCase()}`}</b><span>${rev.length} ${rev.length === 1 ? 'pieza' : 'piezas'}${llegada}. ${cuando
+          ? `Se aprueba sola <span data-cuenta="${cuando}">${esc(cuentaAtras(cuando))}</span>.` : 'Parada: no sale hasta que la aceptes.'}</span></p>
+        <div class="decision-botones">
+          <button class="btn btn-principal" type="button" data-aceptar="${t}">${cuando ? 'Aceptar ya' : 'Aceptar'}</button>
+          ${cuando ? `<button class="btn" type="button" data-parar="${t}">Parar</button>` : ''}
+        </div>
+      </div>`;
+    }).join('');
 
-    const tandasHTML = ORDEN_TANDAS.map(bloqueTanda).join('');
-    const enlaceDia = (dia, txt) => `<a class="btn btn-fino${dia === d.dia ? ' activo' : ''}" href="#/redes/${dia}" ${dia === d.dia ? 'aria-current="page"' : ''}>${txt}</a>`;
+    const tarjeta = (p) => {
+      const [txt, cls] = estadoDe(p);
+      // order: en el móvil las tarjetas de todos los canales se mezclan por hora
+      return `<button type="button" class="tj tj-${cls}${p.id === piezaAbierta ? ' tj-abierta' : ''}" data-abrir="${p.id}" style="order:${Number((p.hora || '23:59').replace(':', ''))}">
+        <span class="tj-cab"><b class="tj-hora">${esc(p.hora || '--:--')}</b><span class="tj-red red-${esc(p.red)}">${esc(REDES[p.red])}</span><span class="tj-estado">${esc(txt)}</span></span>
+        ${p.serie ? `<span class="tj-serie">${esc(p.serie)}</span>` : ''}
+        <span class="tj-texto">${esc(p.titular_noticia || resumenTexto(p.texto))}</span>
+      </button>`;
+    };
+
+    // Una fila por franja que tenga piezas; mañana, tarde y noche se ven siempre en hoy
+    const filas = FRANJAS.map(([k, nombre, rango, cabe]) => {
+      const suyas = d.piezas.filter((p) => cabe(p.hora)).sort((a, b) => (a.hora || '').localeCompare(b.hora || ''));
+      if (!suyas.length && (k === 'sinhora' || !esHoy)) return '';
+      const ahoraAqui = esHoy && cabe(ya);
+      return `<div class="fr${ahoraAqui ? ' fr-ahora' : ''}" role="row">
+        <div class="fr-nombre" role="rowheader"><b>${nombre}</b><span>${rango}</span>${ahoraAqui ? `<span class="fr-marca">Ahora, ${ya}</span>` : ''}</div>
+        ${redes.map((r) => {
+          const celda = suyas.filter((p) => p.red === r);
+          return `<div class="celda${celda.length ? '' : ' celda-vacia'}" role="cell" data-red="${REDES[r]}">${celda.map(tarjeta).join('') || '<span class="nada">—</span>'}</div>`;
+        }).join('')}
+      </div>`;
+    }).join('');
+
+    const notas = Object.keys(TANDAS).filter((t) => esc_[t] && (esc_[t].resumen || esc_[t].video || esc_[t].comunidad || esc_[t].ideas));
+    const abierta = d.piezas.find((p) => p.id === piezaAbierta);
+    const enlaceDia = (dia, txt) => `<a class="seg${dia === d.dia ? ' seg-activo' : ''}" href="#/redes/${dia}"${dia === d.dia ? ' aria-current="page"' : ''}>${txt}</a>`;
 
     vista.innerHTML = `
-      <div class="cabeza">
-        <div><h1>Redes</h1><p>${solas.length ? `${esc(nSolas)} ${solas.length > 1 ? 'salen solos' : 'sale solo'} a su hora por Buffer` : 'De momento todo se publica a mano'}. Cada escaleta se aprueba sola a los 10 minutos de llegar si no la paras.</p></div>
+      <div class="plan-cab">
+        <div class="plan-titulo">
+          <h1>Redes</h1>
+          <p>${esc(diaLargo(d.dia))}${esHoy ? '' : ` · <a href="#/redes">volver a hoy</a>`}</p>
+        </div>
+        <nav class="plan-dias" aria-label="Día">
+          <a class="seg seg-flecha" href="#/redes/${sumarDias(d.dia, -1)}" aria-label="Día anterior">‹</a>
+          ${enlaceDia(sumarDias(hoy, -1), 'Ayer')}${enlaceDia(hoy, 'Hoy')}${enlaceDia(sumarDias(hoy, 1), 'Mañana')}
+          <a class="seg seg-flecha" href="#/redes/${sumarDias(d.dia, 1)}" aria-label="Día siguiente">›</a>
+        </nav>
+        <button class="btn" type="button" data-nueva>Añadir pieza</button>
       </div>
-      <nav class="dias-redes" aria-label="Día">
-        <a class="btn btn-fino btn-icono" href="#/redes/${sumarDias(d.dia, -1)}" aria-label="Día anterior">←</a>
-        ${enlaceDia(sumarDias(hoy, -1), 'Ayer')}${enlaceDia(hoy, 'Hoy')}${enlaceDia(sumarDias(hoy, 1), 'Mañana')}
-        <a class="btn btn-fino btn-icono" href="#/redes/${sumarDias(d.dia, 1)}" aria-label="Día siguiente">→</a>
-        <span class="dia-redes">${esc(diaLargo(d.dia))}</span>
-      </nav>
-      ${avisoBuffer ? `<p class="nota aviso-bluesky">${esc(avisoBuffer)}</p>` : ''}
-      ${alertas.length ? `<div class="alertas" role="note"><b>Ojo hoy</b><ul>${alertas.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>` : ''}
-      ${enX.length ? `<section class="paso paso-x">
-        <h2>Te falta en X <span class="cuenta">${enX.length}</span></h2>
-        <ul class="faltan">${enX.map((p) => `<li class="${tarde(p) ? 'tarde' : ''}" data-id="${p.id}">
-          <b class="faltan-hora">${esc(p.hora || '--:--')}</b>
-          <a href="#pieza-${p.id}" data-ir="${p.id}">${esc(recorte(p.texto, 80))}</a>
-          ${tarde(p) ? '<span class="nota">ya toca</span>' : ''}
-          <button class="btn btn-fino btn-principal" type="button" data-compartir>Compartir</button>
-        </li>`).join('')}</ul>
-      </section>` : ''}
-      ${tandasHTML || `<div class="vacio"><b>No hay escaleta para este día.</b>El community manager la prepara cada mañana sobre las 7:15 y añade piezas a las 14:15 y a las 21:15. Te llega un email con cada una.</div>`}
 
-      <details class="bloque desplegable anadir">
-        <summary>Añadir una pieza a mano</summary>
-        <form id="f-pieza" style="margin-top:12px">
-          <div class="dos">
-            <div class="campo"><label for="p-red">Red</label><select id="p-red">${Object.entries(REDES).map(([k, t]) => `<option value="${k}">${t}</option>`).join('')}</select></div>
-            <div class="campo"><label for="p-hora">Hora</label><input type="time" id="p-hora"></div>
+      ${d.piezas.length ? `<div class="plan-cifras">${cifras.map(([t, v, c]) => `<div class="cifra cifra-${c}${v ? '' : ' cifra-cero'}"><b>${v}</b><span>${t}</span></div>`).join('')}</div>` : ''}
+      ${decisiones}
+      ${avisoBuffer ? `<p class="plan-aviso">${esc(avisoBuffer)}</p>` : ''}
+      ${alertas.length ? `<div class="plan-aviso plan-alertas"><b>Ojo hoy</b><ul>${alertas.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>` : ''}
+      ${enX.length ? `<div class="decision decision-parada"><p><b>Te falta compartir en X</b><span>${enX.length} ${enX.length === 1 ? 'pieza' : 'piezas'}: ábrelas en la cuadrícula y pulsa «Compartir en X».</span></p></div>` : ''}
+
+      ${d.piezas.length ? `<div class="plan" role="table" aria-label="Escaleta del día por franja y canal" style="--cols:${redes.length}">
+        <div class="fr fr-cab" role="row"><div role="columnheader"></div>${redes.map((r) => `<div class="col-red" role="columnheader"><span class="red red-${r}">${REDES[r]}</span><span class="col-n">${vivas.filter((p) => p.red === r).length}</span>${solas.includes(r) ? '<span class="col-sola">sale sola</span>' : '<span class="col-sola">a mano</span>'}</div>`).join('')}</div>
+        ${filas}
+      </div>` : `<div class="vacio"><b>No hay escaleta para este día.</b>El community manager la manda sobre las 7:15 y añade piezas a las 14:15 y a las 21:15. Te llega un email con cada una.</div>`}
+
+      ${notas.length ? `<details class="bloque desplegable notas-cm"><summary>Notas del community manager</summary>
+        ${notas.map((t) => { const x = esc_[t]; return `<div class="tanda"><h3>${TANDAS[t]}</h3>
+          ${[['resumen', ''], ['video', 'Vídeo del día'], ['comunidad', 'Comunidad'], ['ideas', 'Ideas para mañana']].filter(([k]) => x[k]).map(([k, tit]) => `<p class="texto-libre">${tit ? `<b>${tit}.</b> ` : ''}${esc(x[k])}</p>`).join('')}</div>`; }).join('')}
+      </details>` : ''}
+
+      <dialog class="modal" id="m-pieza"><form id="f-pieza" method="dialog" class="modal-cuerpo">
+        <h2>Añadir una pieza</h2>
+        <div class="dos">
+          <div class="campo"><label for="p-red">Canal</label><select id="p-red">${Object.entries(REDES).map(([k, t]) => `<option value="${k}">${t}</option>`).join('')}</select></div>
+          <div class="campo"><label for="p-hora">Hora</label><input type="time" id="p-hora"></div>
+        </div>
+        <div class="campo"><label for="p-texto">Texto <span class="ayuda">el post completo, con el enlace</span></label><textarea id="p-texto" rows="5" required></textarea></div>
+        <div class="acciones"><button class="btn btn-principal" type="submit" value="ok">Añadir</button><button class="btn" type="button" data-cerrar-modal>Cancelar</button></div>
+      </form></dialog>
+
+      <aside class="cajon" id="cajon" aria-label="Pieza"${abierta ? '' : ' hidden'}>
+        ${abierta ? `<div class="cajon-cab">
+            <div><b>${esc(abierta.hora || 'Sin hora')} · ${esc(REDES[abierta.red])}</b>${abierta.serie ? `<span>${esc(abierta.serie)}</span>` : ''}</div>
+            <button class="btn btn-fino btn-icono" type="button" data-cerrar-cajon aria-label="Cerrar">✕</button>
           </div>
-          <div class="campo"><label for="p-texto">Texto <span class="ayuda">el post completo, con el enlace</span></label><textarea id="p-texto" rows="4" required></textarea></div>
-          <button class="btn" type="submit">Añadir</button>
-        </form>
-      </details>`;
+          ${abierta.noticia ? `<p class="pieza-noticia">Noticia: <a href="#/editar/${encodeURIComponent(abierta.noticia)}">${esc(abierta.titular_noticia || abierta.noticia)}</a></p>` : ''}
+          <ul class="piezas">${pieza(abierta)}</ul>
+          ${(() => {
+            const hermanas = d.piezas.filter((p) => p.id !== abierta.id && p.hora === abierta.hora && (abierta.noticia ? p.noticia === abierta.noticia : p.serie === abierta.serie));
+            return hermanas.length ? `<p class="cajon-otras">Lo mismo en ${hermanas.map((p) => `<button type="button" class="enlace" data-abrir="${p.id}">${esc(REDES[p.red])}</button>`).join(', ')}</p>` : '';
+          })()}` : ''}
+      </aside>`;
+
     // Una pieza: lo importante arriba, UNA acción principal y el resto en «Más»
     function pieza(p) {
       const n = largo(p.texto, p.red), lim = LIMITE[p.red];
@@ -1594,10 +1589,6 @@ Escrutado: 98 %">${esc((v.detalle || []).join('\n'))}</textarea></div>
         await repintar();
       } catch (err) { avisar(err.message, true); bt.disabled = false; }
     }));
-    // Qué publicaciones están desplegadas, para respetarlo al repintar
-    $$('details[data-grupo]').forEach((g) => g.addEventListener('toggle', () => {
-      if (g.open) abiertas.add(g.dataset.grupo); else abiertas.delete(g.dataset.grupo);
-    }));
     // Cuenta atrás; al llegar a cero, se vuelve a pedir (el servidor la aprueba al enseñarla)
     clearInterval(vistaRedes.reloj);
     vistaRedes.reloj = setInterval(() => {
@@ -1620,12 +1611,7 @@ Escrutado: 98 %">${esc((v.detalle || []).join('\n'))}</textarea></div>
     const copiar = async (t, msg) => {
       try { await navigator.clipboard.writeText(t); avisar(msg); } catch (err) { prompt('Copia el texto:', t); }
     };
-    const irA = (id) => {
-      let li = $(`#pieza-${id}`);
-      const grupo = li?.closest('details[data-grupo]');
-      if (grupo) grupo.open = true;
-      if (li) { li.scrollIntoView({ behavior: 'smooth', block: 'center' }); li.classList.add('resaltada'); setTimeout(() => li.classList.remove('resaltada'), 1600); }
-    };
+    const irA = (id) => { piezaAbierta = Number(id); return repintar(); };
 
     vista.oninput = (e) => {
       if (!e.target.matches('[data-texto]')) return;
@@ -1663,6 +1649,12 @@ Escrutado: 98 %">${esc((v.detalle || []).join('\n'))}</textarea></div>
         return;
       }
       if (e.target.closest('[data-ir]')) { e.preventDefault(); return irA(e.target.closest('[data-ir]').dataset.ir); }
+      // Cuadrícula: abrir y cerrar el panel de una pieza; añadir una a mano
+      const abrir = e.target.closest('[data-abrir]');
+      if (abrir) { piezaAbierta = Number(abrir.dataset.abrir); return repintar(); }
+      if (e.target.closest('[data-cerrar-cajon]')) { piezaAbierta = null; return repintar(); }
+      if (e.target.closest('[data-nueva]')) { $('#m-pieza').showModal(); $('#p-texto').focus(); return; }
+      if (e.target.closest('[data-cerrar-modal]')) { $('#m-pieza').close(); return; }
       const li = e.target.closest('[data-id]');
       if (!li) return;
       const p = d.piezas.find((x) => x.id === Number(li.dataset.id));

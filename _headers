@@ -4,6 +4,11 @@
 /data/*
   Cache-Control: no-cache
 
+# El service worker de los avisos: siempre fresco (si no, un cambio tardaría un día en llegar a los móviles)
+/sw.js
+  Cache-Control: no-cache
+  Service-Worker-Allowed: /
+
 # Las fotos casi nunca cambian: el navegador las guarda una semana
 /img/*
   Cache-Control: public, max-age=604800

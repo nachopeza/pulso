@@ -4,7 +4,7 @@
   "include": ["/*"],
   "exclude": [
     "/css/*", "/js/*", "/fonts/*", "/img/*", "/data/*",
-    "/favicon.svg", "/apple-touch-icon.png", "/manifest.webmanifest", "/ads.txt", "/robots.txt",
+    "/favicon.svg", "/apple-touch-icon.png", "/manifest.webmanifest", "/sw.js", "/ads.txt", "/robots.txt",
     "/admin/admin.css", "/admin/admin.js"
   ]
 }

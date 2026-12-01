@@ -2588,13 +2588,19 @@
     }
   });
 
-  // Al abrir: si el permiso se quitó en los ajustes o la suscripción desapareció, deja de constar como activo
+  // Al abrir: si el permiso se quitó en los ajustes o la suscripción desapareció, deja de constar como activo.
+  // Si sigue activa, una vez al día se vuelve a mandar al servidor: el navegador puede cambiar la dirección
+  // y el servidor borra las que fallan, así ambos lados vuelven a coincidir.
   async function revisarAvisos() {
     if (!AVISOS.soporte || !nivelAvisos()) return;
     try {
       const sus = await (await navigator.serviceWorker.ready).pushManager.getSubscription();
-      if (Notification.permission !== 'granted' || !sus) escribir('pulso-avisos', '');
-    } catch (e) { /* nada */ }
+      if (Notification.permission !== 'granted' || !sus) { escribir('pulso-avisos', ''); return; }
+      const hoy = new Date().toDateString();
+      if (leer('pulso-avisos-revisado') === hoy) return;
+      const r = await fetch('/api/avisos', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ suscripcion: sus.toJSON(), nivel: nivelAvisos() }) });
+      if (r.ok) escribir('pulso-avisos-revisado', hoy);
+    } catch (e) { /* sin conexión: se intenta otro día */ }
   }
   // Invitación: una sola vez, con la app instalada, desde la 3.ª visita y si nunca se ha decidido
   function invitarAvisos() {

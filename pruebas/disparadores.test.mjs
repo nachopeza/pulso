@@ -107,3 +107,19 @@ test('panel: «Enviar aviso» manda la noticia una vez, solo a editores', async 
   assert.equal(g.avisos[0].clave, 'manual:gorda');
   assert.equal(g.avisos[0].autor, 'e@x');
 });
+
+test('una noticia avisada a mano no la vuelve a avisar el reloj, y al revés', async () => {
+  const { onRequestPost } = await import('../functions/api/admin/avisos.js');
+  const editor = { usuario: { rol: 'editor', email: 'e@x' } };
+  const pedir = (id) => new Request('https://pulso.com.es/api/admin/avisos', { method: 'POST', body: JSON.stringify({ noticia: id }) });
+  // A mano primero; luego el reloj la ve salir
+  noticia('mano', { importancia: 5, publicar: Date.now() - 60 * 1000 });
+  await onRequestPost({ request: pedir('mano'), env, data: editor });
+  await vueltaAvisos(env, Date.now());
+  // El reloj primero; luego alguien pulsa «Enviar aviso»
+  noticia('auto', { importancia: 5, publicar: Date.now() - 60 * 1000 });
+  await avisarNoticias(env, [{ id: 'auto', importancia: 5, titular: 'A', entradilla: '' }], Date.now());
+  const r = await (await onRequestPost({ request: pedir('auto'), env, data: editor })).json();
+  assert.equal(r.motivo, 'ya avisado');
+  assert.deepEqual(claves().map((c) => c.clave).sort(), ['manual:mano', 'noticia:auto']);
+});

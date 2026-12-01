@@ -2,7 +2,7 @@
 import { test, beforeEach, afterEach, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { crearD1 } from './d1.mjs';
-import { suscribir, darDeBaja, avisar, enSilencio, terminarPendientes } from '../servidor/avisos.js';
+import { suscribir, darDeBaja, avisar, enSilencio, terminarPendientes, nuevoPresupuesto } from '../servidor/avisos.js';
 import { horaMadrid } from '../servidor/comun.js';
 
 const b64u = (b) => Buffer.from(b).toString('base64url');
@@ -117,14 +117,74 @@ test('una suscripción que responde 410 se borra', async () => {
   assert.deepEqual(filas('SELECT endpoint FROM avisos_suscripciones').map((f) => f.endpoint), [ep(1)]);
 });
 
-test('con 1000 suscripciones manda 900 y deja 100 pendientes que termina el reloj', async () => {
+const muchas = (n, nivel = 'importante') => {
   const st = env.DB.db.prepare('INSERT INTO avisos_suscripciones (endpoint, p256dh, auth, nivel, creada, actualizada) VALUES (?, ?, ?, ?, 0, 0)');
-  for (let i = 0; i < 1000; i++) st.run(ep(String(i).padStart(4, '0')), KEYS.p256dh, KEYS.auth, 'importante');
-  const r = await avisar(env, aviso(1), a('12:00'));
-  assert.deepEqual([r.enviados, r.pendientes], [900, 100]);
-  const n = await terminarPendientes(env);
-  assert.equal(n, 100);
-  assert.equal(new Set(entregados).size, 1000);
-  assert.equal(entregados.length, 1000);
-  assert.equal(filas('SELECT pendientes FROM avisos_enviados')[0].pendientes, 0);
+  for (let i = 0; i < n; i++) st.run(ep(String(i).padStart(4, '0')), KEYS.p256dh, KEYS.auth, nivel);
+};
+
+test('presupuesto por llamada: por defecto 20 envíos (plan gratuito de Cloudflare), ajustable con AVISOS_POR_LLAMADA', () => {
+  assert.deepEqual(nuevoPresupuesto({}), { quedan: 20 });
+  assert.deepEqual(nuevoPresupuesto({ AVISOS_POR_LLAMADA: '500' }), { quedan: 500 });
+});
+
+test('con 50 suscripciones y presupuesto de 20: manda 20, deja 30 pendientes y el reloj los termina sin repetir', async () => {
+  muchas(50);
+  const r = await avisar(env, aviso(1), a('12:00'), { quedan: 20 });
+  assert.deepEqual([r.enviados, r.pendientes], [20, 30]);
+  assert.equal(await terminarPendientes(env, { quedan: 20 }), 20);
+  assert.equal(await terminarPendientes(env, { quedan: 20 }), 10);
+  assert.equal(await terminarPendientes(env, { quedan: 20 }), 0);
+  assert.equal(entregados.length, 50);
+  assert.equal(new Set(entregados).size, 50);
+});
+
+test('el presupuesto se comparte entre los avisos de una misma llamada', async () => {
+  muchas(15);
+  const p = { quedan: 20 };
+  const r1 = await avisar(env, aviso(1), a('12:00'), p);
+  const r2 = await avisar(env, aviso(2), a('12:00'), p);
+  assert.deepEqual([r1.enviados, r2.enviados, r2.pendientes], [15, 5, 10]);
+  assert.equal(p.quedan, 0);
+});
+
+test('si Cloudflare corta las peticiones a mitad, lo no entregado queda pendiente (no fallido)', async () => {
+  muchas(10);
+  mock.restoreAll();
+  let cortado = true;
+  mock.method(globalThis, 'fetch', async (url) => {
+    if (cortado && url > ep('0003')) throw new Error('Too many subrequests');
+    entregados.push(url);
+    return new Response(null, { status: 201 });
+  });
+  const r = await avisar(env, aviso(1), a('12:00'), { quedan: 20 });
+  assert.deepEqual([r.enviados, r.fallidos, r.pendientes], [4, 0, 6]);
+  assert.equal(filas('SELECT count(*) AS n FROM avisos_suscripciones WHERE fallos > 0')[0].n, 0);
+  cortado = false;
+  assert.equal(await terminarPendientes(env, { quedan: 20 }), 6);
+  assert.equal(new Set(entregados).size, 10);
+});
+
+test('un aviso que se cortó justo después de reservarse lo retoma el reloj', async () => {
+  muchas(3);
+  env.DB.db.prepare(`INSERT INTO avisos_enviados (clave, tipo, titulo, url, dia, creado, pendientes) VALUES ('noticia:cortada', 'importante', 'T', '/', '2026-12-02', ?, -1)`)
+    .run(Date.now() - 10 * 60 * 1000);
+  assert.equal(await terminarPendientes(env, { quedan: 20 }), 3);
+  assert.equal(filas("SELECT pendientes FROM avisos_enviados WHERE clave = 'noticia:cortada'")[0].pendientes, 0);
+});
+
+test('un aviso recién reservado (en curso) no lo toca el reloj', async () => {
+  muchas(3);
+  env.DB.db.prepare(`INSERT INTO avisos_enviados (clave, tipo, titulo, url, dia, creado, pendientes) VALUES ('noticia:encurso', 'importante', 'T', '/', '2026-12-02', ?, -1)`)
+    .run(Date.now());
+  assert.equal(await terminarPendientes(env, { quedan: 20 }), 0);
+});
+
+test('una suscripción que falla 5 veces seguidas (400, 403…) se borra', async () => {
+  await suscribir(env, { endpoint: ep('mala'), keys: KEYS }, 'importante');
+  mock.restoreAll();
+  mock.method(globalThis, 'fetch', async () => new Response(null, { status: 403 }));
+  for (let i = 1; i <= 4; i++) await avisar(env, { clave: `ultimahora:${i}`, tipo: 'ultimahora', titulo: 'U', url: '/' }, a('12:00'));
+  assert.equal(filas('SELECT fallos FROM avisos_suscripciones')[0].fallos, 4);
+  await avisar(env, { clave: 'ultimahora:5', tipo: 'ultimahora', titulo: 'U', url: '/' }, a('12:00'));
+  assert.equal(filas('SELECT * FROM avisos_suscripciones').length, 0);
 });

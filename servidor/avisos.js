@@ -5,15 +5,28 @@
 // - Como mucho TOPE_DIA avisos «importante» al día (de Madrid). La última hora y el resumen no cuentan.
 // - Silencio de 23:30 a 7:00 para todo salvo la última hora. Lo que cae en silencio no se manda luego.
 // - Cada aviso tiene una clave («noticia:<id>», «ultimahora:<desde>», «manana:<dia>»…) y nunca se repite.
-// - Una vuelta manda como mucho POR_VUELTA avisos (límite de peticiones de Cloudflare); el resto
-//   queda «pendiente» y lo termina el reloj con terminarPendientes().
+// - Cada llamada al servidor tiene un PRESUPUESTO de envíos, compartido por todos sus avisos: el plan
+//   gratuito de Cloudflare da 50 peticiones y 10 ms de procesador por llamada (unos 20 avisos cifrados).
+//   Lo que no cabe queda «pendiente» y lo termina el reloj (cada 5 minutos) con terminarPendientes().
+//   Con el plan de pago se sube con la variable AVISOS_POR_LLAMADA (por ejemplo, 500).
+// - Una suscripción que falla MAX_FALLOS veces seguidas se borra (también si alguien mete direcciones falsas).
 import { enviarPush } from './push.js';
 import { diaMadrid, isoMadrid, VISIBLE } from './comun.js';
 
 export const NIVELES = ['importante', 'ultimahora'];
 export const TOPE_DIA = 6;
-const POR_VUELTA = 900;
-const LOTE = 50;
+const PRESUPUESTO = 20;
+const LOTE = 10;
+const MAX_FALLOS = 5;
+// Un aviso reservado pero sin terminar (pendientes = -1) se da por cortado pasado este tiempo
+const CORTADO = 3 * 60 * 1000;
+
+export const nuevoPresupuesto = (env) => ({ quedan: Number(env?.AVISOS_POR_LLAMADA) > 0 ? Number(env.AVISOS_POR_LLAMADA) : PRESUPUESTO });
+
+// ¿Ya se avisó esta noticia (sola o a mano)?
+async function yaAvisada(env, id) {
+  return Boolean(await env.DB.prepare('SELECT 1 FROM avisos_enviados WHERE clave IN (?, ?)').bind(`noticia:${id}`, `manual:${id}`).first());
+}
 // Servicios push de verdad (Apple, Google, Microsoft, Mozilla): no se guarda ninguna otra dirección
 const SERVICIOS = [/(^|\.)push\.apple\.com$/, /^fcm\.googleapis\.com$/, /(^|\.)notify\.windows\.com$/, /^updates\.push\.services\.mozilla\.com$/];
 // Cuánto tiempo guarda el servicio un aviso si el móvil está apagado, y su prioridad
@@ -56,8 +69,9 @@ export function enSilencio(ms) {
 }
 
 // Manda un aviso. aviso = { clave, tipo, titulo, cuerpo, url, autor }.
+// presupuesto = { quedan }: lo comparten todos los avisos de una misma llamada (ver arriba).
 // Devuelve { ok, motivo?, enviados, fallidos, pendientes }.
-export async function avisar(env, aviso, ahora = Date.now()) {
+export async function avisar(env, aviso, ahora = Date.now(), presupuesto = nuevoPresupuesto(env)) {
   const nada = (motivo) => ({ ok: false, motivo, enviados: 0, fallidos: 0, pendientes: 0 });
   const tipo = ENTREGA[aviso.tipo] ? aviso.tipo : 'importante';
   if (tipo !== 'ultimahora' && tipo !== 'manual' && enSilencio(ahora)) return nada('silencio');
@@ -66,32 +80,39 @@ export async function avisar(env, aviso, ahora = Date.now()) {
     const f = await env.DB.prepare("SELECT count(*) AS n FROM avisos_enviados WHERE dia = ? AND tipo = 'importante'").bind(dia).first();
     if (f.n >= TOPE_DIA) return nada('tope');
   }
-  // Reserva atómica de la clave: si ya estaba, este aviso ya salió (o está saliendo)
+  // Reserva atómica de la clave: si ya estaba, este aviso ya salió (o está saliendo).
+  // Nace con pendientes = -1 («en curso»): si la llamada se corta antes de apuntar nada, el reloj lo retoma.
   const r = await env.DB.prepare(
-    `INSERT INTO avisos_enviados (clave, tipo, titulo, cuerpo, url, dia, creado, autor) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    `INSERT INTO avisos_enviados (clave, tipo, titulo, cuerpo, url, dia, creado, autor, pendientes) VALUES (?, ?, ?, ?, ?, ?, ?, ?, -1)
      ON CONFLICT (clave) DO NOTHING`
   ).bind(String(aviso.clave), tipo, String(aviso.titulo || 'pulso').slice(0, 120), String(aviso.cuerpo || '').slice(0, 200),
     String(aviso.url || '/'), dia, ahora, aviso.autor || 'sistema').run();
   if (r.meta.changes !== 1) return nada('ya avisado');
   const fila = await env.DB.prepare('SELECT * FROM avisos_enviados WHERE clave = ?').bind(String(aviso.clave)).first();
-  return { ok: true, ...(await mandarTanda(env, fila)) };
+  return { ok: true, ...(await mandarTanda(env, fila, presupuesto)) };
 }
 
-// Manda una vuelta (hasta POR_VUELTA) de un aviso a partir de su cursor y apunta el resultado
-async function mandarTanda(env, aviso) {
+// Manda lo que quepa en el presupuesto de un aviso, a partir de su cursor, y apunta el resultado
+async function mandarTanda(env, aviso, presupuesto) {
   const niveles = aviso.tipo === 'ultimahora' ? NIVELES : ['importante'];
   const filtro = `nivel IN (${niveles.map(() => '?').join(', ')}) AND creada <= ? AND endpoint > ?`;
   const { results: subs } = await env.DB.prepare(
     `SELECT endpoint, p256dh, auth FROM avisos_suscripciones WHERE ${filtro} ORDER BY endpoint LIMIT ?`
-  ).bind(...niveles, aviso.creado, aviso.cursor, POR_VUELTA).all();
+  ).bind(...niveles, aviso.creado, aviso.cursor, Math.max(0, presupuesto.quedan)).all();
   const datos = { titulo: aviso.titulo, cuerpo: aviso.cuerpo, url: aviso.url, etiqueta: aviso.clave };
   const ok = [], muertos = [], fallan = [];
-  for (let i = 0; i < subs.length; i += LOTE) {
+  let cursor = aviso.cursor;
+  // estado 0 = la petición ni salió (Cloudflare cortó por límite): esa y las siguientes quedan pendientes
+  fuera: for (let i = 0; i < subs.length; i += LOTE) {
     const lote = subs.slice(i, i + LOTE);
+    presupuesto.quedan -= lote.length;
     const res = await Promise.all(lote.map((s) => enviarPush(env, s, datos, ENTREGA[aviso.tipo]).catch(() => ({ ok: false, estado: 0 }))));
-    res.forEach((x, j) => (x.ok ? ok : x.estado === 404 || x.estado === 410 ? muertos : fallan).push(lote[j].endpoint));
+    for (let j = 0; j < res.length; j++) {
+      if (res[j].estado === 0) { presupuesto.quedan = 0; break fuera; }
+      (res[j].ok ? ok : res[j].estado === 404 || res[j].estado === 410 ? muertos : fallan).push(lote[j].endpoint);
+      cursor = lote[j].endpoint;
+    }
   }
-  const cursor = subs.length ? subs[subs.length - 1].endpoint : aviso.cursor;
   const quedan = await env.DB.prepare(`SELECT count(*) AS n FROM avisos_suscripciones WHERE ${filtro}`)
     .bind(...niveles, aviso.creado, cursor).first();
   const ahora = Date.now();
@@ -99,6 +120,7 @@ async function mandarTanda(env, aviso) {
   await env.DB.batch([
     env.DB.prepare('UPDATE avisos_suscripciones SET ultimo_ok = ?, fallos = 0 WHERE endpoint IN (SELECT value FROM json_each(?))').bind(ahora, lista(ok)),
     env.DB.prepare('UPDATE avisos_suscripciones SET fallos = fallos + 1 WHERE endpoint IN (SELECT value FROM json_each(?))').bind(lista(fallan)),
+    env.DB.prepare('DELETE FROM avisos_suscripciones WHERE fallos >= ?').bind(MAX_FALLOS),
     env.DB.prepare('DELETE FROM avisos_suscripciones WHERE endpoint IN (SELECT value FROM json_each(?))').bind(lista(muertos)),
     env.DB.prepare('UPDATE avisos_enviados SET enviados = enviados + ?, fallidos = fallidos + ?, pendientes = ?, cursor = ? WHERE clave = ?')
       .bind(ok.length, muertos.length + fallan.length, quedan.n, cursor, aviso.clave)
@@ -106,11 +128,16 @@ async function mandarTanda(env, aviso) {
   return { enviados: ok.length, fallidos: muertos.length + fallan.length, pendientes: quedan.n };
 }
 
-// Sigue los avisos que no cupieron en una vuelta. Devuelve cuántos ha entregado.
-export async function terminarPendientes(env) {
-  const { results } = await env.DB.prepare('SELECT * FROM avisos_enviados WHERE pendientes > 0 ORDER BY creado LIMIT 3').all();
+// Sigue los avisos que no cupieron (o que se cortaron a medias). Devuelve cuántos ha entregado.
+export async function terminarPendientes(env, presupuesto = nuevoPresupuesto(env)) {
+  const { results } = await env.DB.prepare(
+    'SELECT * FROM avisos_enviados WHERE pendientes > 0 OR (pendientes = -1 AND creado < ?) ORDER BY creado LIMIT 5'
+  ).bind(Date.now() - CORTADO).all();
   let n = 0;
-  for (const a of results) n += (await mandarTanda(env, a)).enviados;
+  for (const a of results) {
+    if (presupuesto.quedan <= 0) break;
+    n += (await mandarTanda(env, a, presupuesto)).enviados;
+  }
   return n;
 }
 
@@ -120,15 +147,12 @@ const recorta = (t, max) => { const s = String(t || '').trim(); return s.length 
 
 // Noticias recién publicadas → un aviso por cada una de importancia 4 o 5.
 // noticias = [{ id, importancia, titular, entradilla, sustituye? }]. Si actualiza a una ya avisada, no se repite.
-export async function avisarNoticias(env, noticias, ahora = Date.now()) {
+export async function avisarNoticias(env, noticias, ahora = Date.now(), presupuesto = nuevoPresupuesto(env)) {
   const importantes = noticias.filter((n) => Number(n.importancia) >= 4)
     .sort((x, y) => Number(y.importancia) - Number(x.importancia));
   for (const n of importantes) {
-    if (n.sustituye) {
-      const ya = await env.DB.prepare('SELECT 1 FROM avisos_enviados WHERE clave = ?').bind(`noticia:${n.sustituye}`).first();
-      if (ya) continue;
-    }
-    await avisar(env, { clave: `noticia:${n.id}`, tipo: 'importante', titulo: recorta(n.titular, 120), cuerpo: recorta(n.entradilla, 140), url: `/noticia/${n.id}` }, ahora);
+    if (await yaAvisada(env, n.id) || (n.sustituye && await yaAvisada(env, n.sustituye))) continue;
+    await avisar(env, { clave: `noticia:${n.id}`, tipo: 'importante', titulo: recorta(n.titular, 120), cuerpo: recorta(n.entradilla, 140), url: `/noticia/${n.id}` }, ahora, presupuesto);
   }
 }
 
@@ -147,6 +171,7 @@ export async function avisarUltimaHora(env, u, ahora = Date.now()) {
 //    ya van en el resumen y si no, a las 7:00 llegarían seis avisos seguidos.
 // 3. Terminar los avisos que no cupieron en una vuelta.
 export async function vueltaAvisos(env, ahora = Date.now()) {
+  const presupuesto = nuevoPresupuesto(env);
   const dia = diaMadrid(ahora);
   const manana = `${dia} 1-manana`;
   const res = { manana: null, importantes: 0, pendientes: 0 };
@@ -159,21 +184,21 @@ export async function vueltaAvisos(env, ahora = Date.now()) {
       res.manana = await avisar(env, {
         clave: `manana:${dia}`, tipo: 'manana', titulo: 'Lo que importa hoy',
         cuerpo: recorta(`${results[0].titular}${results.length > 1 ? ` y ${results.length - 1} más` : ''}`, 160), url: '/'
-      }, ahora);
+      }, ahora, presupuesto);
     }
   }
   const { results: nuevas } = await env.DB.prepare(
     `SELECT id, importancia, titular, datos FROM noticias
      WHERE ${VISIBLE} AND importancia >= 4 AND publicar_en > ?2 AND (edicion IS NULL OR edicion NOT LIKE '% 1-manana')
-       AND NOT EXISTS (SELECT 1 FROM avisos_enviados WHERE clave = 'noticia:' || noticias.id)`
+       AND NOT EXISTS (SELECT 1 FROM avisos_enviados WHERE clave IN ('noticia:' || noticias.id, 'manual:' || noticias.id))`
   ).bind(ahora, ahora - 30 * 60 * 1000).all();
   if (nuevas.length) {
     await avisarNoticias(env, nuevas.map((f) => {
       const d = JSON.parse(f.datos || '{}');
       return { id: f.id, importancia: f.importancia, titular: f.titular, entradilla: d.entradilla, sustituye: d.sustituye };
-    }), ahora);
+    }), ahora, presupuesto);
     res.importantes = nuevas.length;
   }
-  res.pendientes = await terminarPendientes(env);
+  res.pendientes = await terminarPendientes(env, presupuesto);
   return res;
 }

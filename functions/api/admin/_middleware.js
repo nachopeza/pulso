@@ -17,7 +17,7 @@ export async function onRequest(context) {
     const origen = request.headers.get('Origin');
     if (origen && origen !== new URL(request.url).origin) return fallo('Petición no permitida.', 403);
     const tipo = request.headers.get('Content-Type') || '';
-    if (!/^(application\/json|image\/(jpeg|png|webp))/.test(tipo)) return fallo('Petición no permitida.', 415);
+    if (!/^(application\/json|image\/(jpeg|png|webp)|video\/(mp4|quicktime))/.test(tipo)) return fallo('Petición no permitida.', 415);
   }
   context.data.usuario = u;
   return context.next();

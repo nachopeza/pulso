@@ -337,6 +337,15 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--marca); out
 .casilla { display: flex; gap: 10px; align-items: flex-start; padding: 12px; border-radius: var(--r-s); background: var(--sup); margin-bottom: 16px; cursor: pointer; }
 .casilla input { width: 20px; height: 20px; min-height: 0; margin-top: 2px; flex: none; }
 
+/* Vídeo de las piezas de TikTok */
+.pieza-video { display: flex; gap: 14px; align-items: flex-start; margin: 10px 0; padding: 12px; border-radius: var(--r-m); background: var(--sup); }
+.pieza-video video { width: 120px; aspect-ratio: 9 / 16; border-radius: var(--r-s); background: #000; object-fit: cover; flex: none; }
+.pieza-video > div { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.pieza-video > div p { width: 100%; font-size: 14px; }
+.pieza-video.falta { flex-direction: column; border-left: 4px solid #b45309; }
+.pieza-video.falta p { font-size: 14px; }
+.pieza-video label.btn { cursor: pointer; display: inline-flex; align-items: center; }
+
 /* Menú «Más» de cada pieza */
 .mas { position: relative; }
 .mas > summary { list-style: none; }

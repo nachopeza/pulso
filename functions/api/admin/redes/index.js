@@ -3,6 +3,7 @@
 import { json, fallo, leerJSON, diaMadrid, limpiarPieza } from '../../../../servidor/comun.js';
 import { momentoPieza } from '../../../../servidor/bluesky.js';
 import { comprobar, redesAutomaticas } from '../../../../servidor/buffer.js';
+import { videosDe } from '../../../../servidor/videos.js';
 
 export async function onRequestGet({ request, env }) {
   const pedido = new URL(request.url).searchParams.get('dia');
@@ -23,6 +24,10 @@ export async function onRequestGet({ request, env }) {
   // "toca" (ya, o en la próxima vuelta), "tarde" (pasó su hora hace más de 2 horas: ya no sale sola) o "sin-hora"
   const ahora = Date.now();
   for (const p of piezas) p.momento = automaticas.includes(p.red) && p.estado === 'aprobada' ? momentoPieza(p, ahora) : null;
+  // Las de TikTok llevan su vídeo (o ninguno todavía)
+  const tiktok = piezas.filter((p) => p.red === 'tiktok').map((p) => p.id);
+  const videos = tiktok.length ? await videosDe(env, tiktok).catch(() => ({})) : {};
+  for (const p of piezas) if (p.red === 'tiktok') p.video = videos[p.id] || null;
   return json({
     dia, escaleta: esc ? JSON.parse(esc.datos) : null, piezas, dias: dias.map((d) => d.dia),
     automaticas, buffer: { clave: Boolean(env.BUFFER_KEY), redes: porBuffer },

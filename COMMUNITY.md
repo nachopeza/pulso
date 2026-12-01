@@ -124,7 +124,9 @@ La sobriedad no funciona en TikTok. Los vídeos de pulso tienen que entrar por l
 - Nacho revisa la escaleta en el panel y pulsa **«Confirmar escaleta»**: se aprueban de una vez las piezas que no haya cambiado ni descartado.
 - **Bluesky y X salen solos por Buffer** (desde el 1 de diciembre), cada pieza a su hora: al aprobarla, el panel la programa en Buffer. Por eso la **hora de cada pieza importa**: es la hora real de publicación. Si una pieza se aprueba más de 2 horas después de su hora, ya no sale sola.
 - El enlace a la noticia pone la tarjeta con su foto en las dos redes: **no hace falta imagen aparte**. Las piezas de X y Bluesky van **sin hilo** (un solo post cada una).
-- **TikTok** lo sube Nacho de momento.
+- **TikTok también sale solo por Buffer** (desde el 1 de diciembre), pero necesita su **vídeo**: Nacho lo sube en la propia pieza del panel («Subir vídeo», MP4 vertical 9:16, hasta 95 MB). Aprobada y con vídeo, sale sola a su hora; sin vídeo se queda esperando y el panel lo avisa.
+  - El texto de la pieza de TikTok es el **pie del vídeo** (hasta 2.200 caracteres): en TikTok los enlaces no se pueden pulsar, así que se dice «link en la bio» o «pulso.com.es» como texto, y van 3 a 5 etiquetas.
+  - Por Buffer no se pueden añadir sonidos de TikTok: el vídeo lleva **su propio audio** (la voz de Nacho, sonido original o música libre de derechos). Si una pieza necesita un sonido de tendencia, ponlo en el «visual» y Nacho la publica a mano desde la app.
 - Los enlaces a una noticia van siempre a `pulso.com.es/n/<id>`: esa página da a cada red la tarjeta con el titular y la foto de la noticia, y lleva al lector a la noticia en la web.
 
 | Se lanza (Madrid) | `tanda` | Qué hace |
@@ -138,7 +140,7 @@ Mira la hora con `TZ=Europe/Madrid date` para saber qué tanda toca: antes de la
 1. **Leer pulso.** Se lee entero en `https://pulso.com.es/api/noticias`: noticias (ya en el orden de la portada), destacada y momentos. Las noticias con el campo `actualizada` son actualizaciones: en tarde y noche son las primeras candidatas.
 2. **Preparar la escaleta** (sección 8) y **entregarla al panel** (sección 8, «Entrega»). Si se reenvía la misma tanda, se sustituyen las piezas que Nacho aún no ha tocado.
 3. **Nacho revisa** cada pieza en el panel: Aprobar, Pedir cambio (con una nota) o Descartar.
-4. **Publicar** las aprobadas a su hora, red por red. Desde el panel, el botón «Abrir en X» o «Abrir en Bluesky» abre la red con el texto ya escrito; TikTok lo sube Nacho con el vídeo que deja preparado el agente. Cada pieza publicada se marca como «Publicada» con su enlace.
+4. **Publicar** las aprobadas a su hora, red por red. Bluesky, X y TikTok salen solos por Buffer (TikTok, en cuanto la pieza tiene su vídeo subido); al salir, el panel la marca como «Publicada» con su enlace. Si Buffer no está conectado a una red, el botón «Abrir en…» abre la red con el texto ya escrito.
 5. **Comunidad, dos veces al día:** responder preguntas con datos y enlace; dar las gracias a quien comparte; ocultar insultos y spam; no entrar en discusiones políticas.
 6. **Cierre:** apuntar qué funcionó y qué no, para afinar el día siguiente (en «Ideas para mañana»).
 

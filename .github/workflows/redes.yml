@@ -1,5 +1,6 @@
-# Cada 5 minutos avisa a la web para que publique en Bluesky las piezas aprobadas
-# a las que ya les ha llegado la hora. La web decide qué sale; aquí solo se da el aviso.
+# Avisa a la web cada 5 minutos para poner las redes al día: programa en Buffer las piezas
+# aprobadas que falten y apunta en el panel las que Buffer ya ha publicado (o no ha podido).
+# Buffer publica solo a su hora, así que si este aviso se retrasa no se pierde nada.
 # (GitHub puede retrasar unos minutos los workflows programados: es normal.)
 name: Redes
 
@@ -9,16 +10,16 @@ on:
   workflow_dispatch:
     inputs:
       probar:
-        description: 'Solo comprobar que se puede entrar en Bluesky (no publica nada)'
+        description: 'Solo comprobar la conexión con Buffer (no publica nada)'
         type: boolean
         default: false
 
 jobs:
-  bluesky:
+  redes:
     runs-on: ubuntu-latest
     timeout-minutes: 3
     steps:
-      - name: Publicar lo que toca
+      - name: Poner las redes al día
         env:
           # REDES_KEY: clave propia del aviso (la misma que el secreto REDES_KEY de Cloudflare).
           # Si no está, prueba con PULSO_AGENTE_KEY (la de los agentes).

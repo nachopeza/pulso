@@ -208,10 +208,15 @@
 
   // Lo que te toca ahora, de más a menos urgente. Sale en Hoy y en el contador del menú.
   const ENTREGAS = ['06:30', '13:30', '20:30'];   // cuándo suele llegar cada edición del agente
+  // Redes que publican solas (Bluesky y X por Buffer); lo dice el servidor
+  const redesSolas = (r) => r?.automaticas || (r?.bluesky ? ['bluesky'] : []);
+  const nombresRedes = (lista) => lista.map((k) => ({ bluesky: 'Bluesky', x: 'X' }[k] || k)).join(' y ');
+  // Las piezas de X que hay que compartir a mano (solo si X no sale sola)
+  const xAMano = (r) => (redesSolas(r).includes('x') ? [] : r.piezas.filter((p) => p.red === 'x' && p.estado === 'aprobada'));
   function cuentaRedes(r) {
     if (!r?.piezas) return 0;
     const porRevisar = puedePublicar() ? r.piezas.filter((p) => p.estado === 'revisar').length : 0;
-    const enX = r.piezas.filter((p) => p.red === 'x' && p.estado === 'aprobada').length;
+    const enX = xAMano(r).length;
     return porRevisar + enX;
   }
   function tareas(e, r) {
@@ -233,11 +238,11 @@
         t.push({
           tipo: 'escaleta', cuando: primera || '', urgente: primera && primera <= ya,
           titulo: 'Confirma la escaleta de redes',
-          detalle: `${porRevisar.length} ${porRevisar.length === 1 ? 'pieza por revisar' : 'piezas por revisar'}. Al confirmar, Bluesky sale solo a su hora.`,
+          detalle: `${porRevisar.length} ${porRevisar.length === 1 ? 'pieza por revisar' : 'piezas por revisar'}.${redesSolas(r).length ? ` Al confirmar, ${nombresRedes(redesSolas(r))} salen solos a su hora.` : ''}`,
           boton: 'Ir a la escaleta', ir: '#/redes'
         });
       }
-      const enX = r.piezas.filter((p) => p.red === 'x' && p.estado === 'aprobada').sort((a, b) => (a.hora || '').localeCompare(b.hora || ''));
+      const enX = xAMano(r).sort((a, b) => (a.hora || '').localeCompare(b.hora || ''));
       if (enX.length) {
         const tocan = enX.filter((p) => p.hora && p.hora <= ya).length;
         t.push({
@@ -1325,8 +1330,14 @@ Escrutado: 98 %">${esc((v.detalle || []).join('\n'))}</textarea></div>
     const tandas = Object.keys(TANDAS).filter((t) => esc_[t] && (esc_[t].resumen || esc_[t].video || esc_[t].comunidad || esc_[t].ideas));
     const alertas = [...new Set(Object.keys(TANDAS).flatMap((t) => esc_[t]?.alertas || []))];
     const tarde = (p) => d.dia < hoy || (esHoy && p.hora && p.hora <= ya);
-    const enX = d.piezas.filter((p) => p.red === 'x' && p.estado === 'aprobada').sort((a, b) => (a.hora || '').localeCompare(b.hora || ''));
+    const solas = redesSolas(d), nSolas = nombresRedes(solas);
+    const enX = xAMano(d).sort((a, b) => (a.hora || '').localeCompare(b.hora || ''));
     const porRevisar = cuenta('revisar');
+    // Avisos de conexión con Buffer
+    const faltan = ['bluesky', 'x'].filter((k) => !solas.includes(k));
+    const avisoBuffer = !d.buffer?.clave
+      ? 'Bluesky y X todavía no salen solos por Buffer: falta el secreto BUFFER_KEY en Cloudflare.'
+      : faltan.length ? `Buffer no tiene conectada la cuenta de ${nombresRedes(faltan)}: esas piezas se publican a mano.` : '';
     const visibles = d.piezas.filter(PESTANAS[pestana][1]);
 
     // Lista de piezas por hora, con una raya en «ahora» si es hoy
@@ -1339,7 +1350,7 @@ Escrutado: 98 %">${esc((v.detalle || []).join('\n'))}</textarea></div>
 
     vista.innerHTML = `
       <div class="cabeza">
-        <div><h1>Redes</h1><p>Nada sale sin tu visto bueno. Bluesky sale solo a su hora; X lo compartes tú.</p></div>
+        <div><h1>Redes</h1><p>Nada sale sin tu visto bueno. ${solas.length ? `${esc(nSolas)} ${solas.length > 1 ? 'salen solos' : 'sale solo'} a su hora${d.buffer?.redes?.length ? ' por Buffer' : ''}` : 'De momento todo se publica a mano'}${solas.includes('x') ? '' : '; X lo compartes tú'}.</p></div>
         <div class="dia-nav">
           <a class="btn btn-fino btn-icono" href="#/redes/${sumarDias(d.dia, -1)}" aria-label="Día anterior">←</a>
           <span class="dia-redes">${esHoy ? 'Hoy, ' : ''}${esc(diaLargo(d.dia))}</span>
@@ -1355,7 +1366,7 @@ Escrutado: 98 %">${esc((v.detalle || []).join('\n'))}</textarea></div>
         ${pub && porRevisar ? `<section class="paso paso-principal">
           <span class="paso-num">${porRevisar}</span>
           <div class="paso-txt"><h2>${porRevisar === 1 ? 'Pieza por revisar' : 'Piezas por revisar'}</h2>
-            <p>Corrige o descarta lo que no te convenza y confirma el resto de una vez. Bluesky saldrá solo, cada pieza a su hora.</p></div>
+            <p>Corrige o descarta lo que no te convenza y confirma el resto de una vez.${solas.length ? ` ${esc(nSolas)} ${solas.length > 1 ? 'saldrán solos' : 'saldrá solo'}, cada pieza a su hora.` : ''}</p></div>
           <button class="btn btn-principal" type="button" id="confirmar">Confirmar escaleta</button>
         </section>` : ''}
         ${enX.length ? `<section class="paso paso-x">
@@ -1367,8 +1378,8 @@ Escrutado: 98 %">${esc((v.detalle || []).join('\n'))}</textarea></div>
             <button class="btn btn-fino btn-principal" type="button" data-compartir>Compartir</button>
           </li>`).join('')}</ul>
         </section>` : ''}
-        ${!(pub && porRevisar) && !enX.length && d.piezas.length ? `<p class="al-dia">${cuenta('aprobada') ? 'Todo confirmado. Bluesky irá saliendo solo a su hora.' : 'Escaleta al día: no queda nada por hacer.'}</p>` : ''}
-        ${!d.bluesky ? '<p class="nota aviso-bluesky">Bluesky todavía no publica solo: falta el secreto BSKY_CLAVE_APP en Cloudflare.</p>' : ''}
+        ${!(pub && porRevisar) && !enX.length && d.piezas.length ? `<p class="al-dia">${cuenta('aprobada') ? `Todo confirmado.${solas.length ? ` ${esc(nSolas)} ${solas.length > 1 ? 'irán saliendo solos' : 'irá saliendo solo'} a su hora.` : ''}` : 'Escaleta al día: no queda nada por hacer.'}</p>` : ''}
+        ${avisoBuffer ? `<p class="nota aviso-bluesky">${esc(avisoBuffer)}</p>` : ''}
       </div>
 
       ${tandas.length ? `<details class="bloque notas-cm">
@@ -1417,14 +1428,14 @@ Escrutado: 98 %">${esc((v.detalle || []).join('\n'))}</textarea></div>
         otras = [editar];
         mas = [copiar, imagen, cambio, descartar];
       } else if (p.estado === 'aprobada') {
-        if (p.red === 'x') { principal = b('data-compartir', 'Compartir en X', 'btn-principal'); otras = [pub ? b('data-estado="publicada"', 'Ya está publicada') : '']; mas = [m('data-editar', 'Editar texto'), copiar, imagen, cambio, descartar]; }
-        else if (p.red === 'bluesky' && (p.momento === 'pronto' || p.momento === 'toca')) { otras = [editar]; mas = [abrir ? `<a href="${esc(abrir)}" target="_blank" rel="noopener">Publicar a mano en Bluesky</a>` : '', yaPub, copiar, imagen, cambio, descartar]; }
+        if (p.red === 'x' && !solas.includes('x')) { principal = b('data-compartir', 'Compartir en X', 'btn-principal'); otras = [pub ? b('data-estado="publicada"', 'Ya está publicada') : '']; mas = [m('data-editar', 'Editar texto'), copiar, imagen, cambio, descartar]; }
+        else if (solas.includes(p.red) && (p.momento === 'pronto' || p.momento === 'toca')) { otras = [editar]; mas = [abrir ? `<a href="${esc(abrir)}" target="_blank" rel="noopener">Publicar a mano en ${esc(REDES[p.red])}</a>` : '', yaPub, copiar, imagen, cambio, descartar]; }
         else { principal = abrir ? `<a class="btn btn-fino btn-principal" href="${esc(abrir)}" target="_blank" rel="noopener">Abrir en ${esc(REDES[p.red])}</a>` : b('data-copiar', 'Copiar texto', 'btn-principal'); otras = [pub ? b('data-estado="publicada"', 'Ya está publicada') : '']; mas = [m('data-editar', 'Editar texto'), abrir ? copiar : '', imagen, cambio, descartar]; }
       } else if (p.estado === 'publicada') {
         // Por si se marcó sin querer: vuelve a «aprobada» y se puede compartir otra vez
         if (pub) otras.push(b('data-deshacer', 'No se publicó'));
         if (p.enlace) otras.push(`<a class="btn btn-fino" href="${esc(p.enlace)}" target="_blank" rel="noopener">Ver la publicación</a>`);
-        mas = [p.red === 'x' ? m('data-compartir', 'Compartir en X otra vez') : '', copiar, imagen, pub ? m('data-estado="revisar"', 'Volver a revisar') : ''];
+        mas = [p.red === 'x' && !solas.includes('x') ? m('data-compartir', 'Compartir en X otra vez') : '', copiar, imagen, pub ? m('data-estado="revisar"', 'Volver a revisar') : ''];
       } else if (p.estado === 'descartada') {
         if (pub) otras = [b('data-estado="revisar"', 'Recuperar')];
         mas = [copiar];
@@ -1432,13 +1443,13 @@ Escrutado: 98 %">${esc((v.detalle || []).join('\n'))}</textarea></div>
       mas = mas.filter(Boolean); otras = otras.filter(Boolean);
       const info = [];
       if (p.momento) info.push(`<p class="sale-sola sale-${esc(p.momento)}">${{
-        pronto: `Sale sola en Bluesky a las ${esc(p.hora)}.`,
-        toca: 'Sale sola en Bluesky en unos minutos.',
+        pronto: p.buffer_id ? `Programada en Buffer: sale sola en ${esc(REDES[p.red])} a las ${esc(p.hora)}.` : `Sale sola en ${esc(REDES[p.red])} a las ${esc(p.hora)}.`,
+        toca: p.buffer_id ? `Enviada a Buffer: sale en ${esc(REDES[p.red])} en unos minutos.` : `Sale sola en ${esc(REDES[p.red])} en unos minutos.`,
         tarde: 'Pasó su hora hace más de 2 horas: ya no sale sola. Publícala a mano o cámbiale la hora.',
         'sin-hora': 'No tiene hora: ponle una para que salga sola.'
       }[p.momento]}</p>`);
       if (p.nota) info.push(`<p class="nota-cambio"><b>Cambio pedido:</b> ${esc(p.nota)}</p>`);
-      return `<li class="pieza pieza-${esc(p.estado)}${tarde(p) && p.estado === 'aprobada' && p.red !== 'bluesky' ? ' pieza-tarde' : ''}" data-id="${p.id}" id="pieza-${p.id}">
+      return `<li class="pieza pieza-${esc(p.estado)}${tarde(p) && p.estado === 'aprobada' && !solas.includes(p.red) ? ' pieza-tarde' : ''}" data-id="${p.id}" id="pieza-${p.id}">
         <div class="pieza-cab">
           <b class="pieza-hora">${esc(p.hora || '--:--')}</b>
           <span class="red red-${esc(p.red)}">${esc(REDES[p.red])}</span>
@@ -1475,18 +1486,26 @@ Escrutado: 98 %">${esc((v.detalle || []).join('\n'))}</textarea></div>
     const repintar = async () => { const y = scrollY; await vistaRedes(d.dia); scrollTo(0, y); };
 
     $('#confirmar')?.addEventListener('click', async (ev) => {
-      if (!confirm('Se aprueban todas las piezas por revisar. Las de Bluesky saldrán solas a su hora. ¿Seguimos?')) return;
+      if (!confirm(`Se aprueban todas las piezas por revisar.${solas.length ? ` Las de ${nSolas} saldrán solas a su hora.` : ''} ¿Seguimos?`)) return;
       ev.target.disabled = true;
       try {
         const r = await api('admin/redes/confirmar', { metodo: 'POST', cuerpo: { dia: d.dia } });
-        avisar(`${r.aprobadas} ${r.aprobadas === 1 ? 'pieza aprobada' : 'piezas aprobadas'}${r.bluesky ? '. Bluesky saldrá solo.' : ''}`);
+        if (r.error) avisar(`Aprobadas, pero Buffer ha fallado: ${r.error}`, true);
+        else if (r.fallidas) avisar(`${r.aprobadas} aprobadas; ${r.fallidas} no se han podido programar en Buffer: mira las que están en «Cambiar».`, true);
+        else avisar(`${r.aprobadas} ${r.aprobadas === 1 ? 'pieza aprobada' : 'piezas aprobadas'}${r.programadas ? `. ${r.programadas} programadas en Buffer.` : ''}`);
         await repintar();
       } catch (err) { avisar(err.message, true); ev.target.disabled = false; }
     });
     $$('[data-pestana]').forEach((bt) => bt.addEventListener('click', () => { pestana = bt.dataset.pestana; repintar(); }));
 
     const guardar = async (id, cuerpo, msg) => {
-      try { await api(`admin/redes/${id}`, { metodo: 'PUT', cuerpo }); if (msg) avisar(msg); return true; }
+      try {
+        const r = await api(`admin/redes/${id}`, { metodo: 'PUT', cuerpo });
+        if (r.buffer && !r.buffer.ok && !['tarde', 'sin-hora', 'no va por Buffer'].includes(r.buffer.motivo)) avisar(`Buffer: ${r.buffer.motivo}`, true);
+        else if (r.buffer?.ok && r.buffer.id) avisar(msg ? `${msg}. Programada en Buffer.` : 'Programada en Buffer.');
+        else if (msg) avisar(msg);
+        return true;
+      }
       catch (e) { avisar(e.message, true); return false; }
     };
     const copiar = async (t, msg) => {
@@ -1575,8 +1594,8 @@ Escrutado: 98 %">${esc((v.detalle || []).join('\n'))}</textarea></div>
         return;
       }
       if (e.target.closest('[data-deshacer]')) {
-        const aviso = p.red === 'bluesky' && p.enlace
-          ? 'Esta pieza tiene enlace de Bluesky: si vuelve a pendiente, puede salir otra vez sola. ¿La devuelvo a pendiente?'
+        const aviso = solas.includes(p.red)
+          ? `Si vuelve a pendiente como aprobada, saldrá otra vez sola en ${REDES[p.red]} (ahora mismo si su hora pasó hace menos de 2 horas). ¿Seguimos?`
           : `Vuelve a «Por hacer» como aprobada para que la publiques${p.red === 'x' ? ' con «Compartir en X»' : ''}. ¿Seguimos?`;
         if (!confirm(aviso)) return;
         if (await guardar(p.id, { estado: 'aprobada', enlace: '' }, 'Vuelve a estar pendiente')) { pestana = 'hacer'; await repintar(); irA(p.id); }

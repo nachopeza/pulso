@@ -2,10 +2,14 @@
 // POST /api/admin/redes { dia, hora, red, texto, … } → añadir una pieza escrita a mano
 import { json, fallo, leerJSON, diaMadrid, limpiarPieza } from '../../../../servidor/comun.js';
 import { momentoPieza } from '../../../../servidor/bluesky.js';
+import { comprobar, redesAutomaticas } from '../../../../servidor/buffer.js';
 
 export async function onRequestGet({ request, env }) {
   const pedido = new URL(request.url).searchParams.get('dia');
   const dia = /^\d{4}-\d{2}-\d{2}$/.test(pedido || '') ? pedido : diaMadrid(Date.now());
+  // Antes de enseñar nada, se pregunta a Buffer por lo que ya tenía que haber salido
+  if (env.BUFFER_KEY) { try { await comprobar(env); } catch (e) { /* se verá en la próxima */ } }
+  const { todas: automaticas, buffer: porBuffer } = await redesAutomaticas(env);
   const esc = await env.DB.prepare('SELECT datos FROM escaletas WHERE dia = ?').bind(dia).first();
   const { results: piezas } = await env.DB.prepare(
     `SELECT p.*, n.titular AS titular_noticia, n.categoria AS categoria_noticia,
@@ -15,12 +19,15 @@ export async function onRequestGet({ request, env }) {
   ).bind(dia).all();
   // Días con escaleta, para moverse entre ellos
   const { results: dias } = await env.DB.prepare('SELECT dia FROM escaletas ORDER BY dia DESC LIMIT 30').all();
-  // En Bluesky, las aprobadas salen solas: "pronto" (a su hora), "toca" (en la próxima vuelta),
-  // "tarde" (pasó su hora hace más de 2 horas: ya no sale sola) o "sin-hora"
+  // En las redes automáticas (Bluesky y X por Buffer), las aprobadas salen solas: "pronto" (a su hora),
+  // "toca" (ya, o en la próxima vuelta), "tarde" (pasó su hora hace más de 2 horas: ya no sale sola) o "sin-hora"
   const ahora = Date.now();
-  for (const p of piezas) p.momento = p.red === 'bluesky' && p.estado === 'aprobada' ? momentoPieza(p, ahora) : null;
-  const bluesky = Boolean(env.BSKY_USUARIO && env.BSKY_CLAVE_APP);
-  return json({ dia, escaleta: esc ? JSON.parse(esc.datos) : null, piezas, dias: dias.map((d) => d.dia), bluesky });
+  for (const p of piezas) p.momento = automaticas.includes(p.red) && p.estado === 'aprobada' ? momentoPieza(p, ahora) : null;
+  return json({
+    dia, escaleta: esc ? JSON.parse(esc.datos) : null, piezas, dias: dias.map((d) => d.dia),
+    automaticas, buffer: { clave: Boolean(env.BUFFER_KEY), redes: porBuffer },
+    bluesky: automaticas.includes('bluesky')
+  });
 }
 
 export async function onRequestPost({ request, env, data }) {

@@ -1,4 +1,6 @@
-// Publicación automática en Bluesky de las piezas aprobadas en el panel.
+// Publicación automática en Bluesky de las piezas aprobadas en el panel, SIN Buffer.
+// Desde el 1 dic 2026 Bluesky sale por Buffer (servidor/buffer.js); esto queda de reserva
+// por si Buffer no tiene canal de Bluesky. Nunca toca piezas que ya estén programadas en Buffer.
 //
 // Cómo funciona:
 // - Cada pocos minutos alguien llama a publicarPendientes() (el workflow de GitHub "Redes"
@@ -34,7 +36,7 @@ export async function publicarPendientes(env, ahora = Date.now()) {
   }
   // Candidatas: aprobadas de Bluesky de ayer, hoy o mañana (el filtro fino por hora va después)
   const { results } = await env.DB.prepare(
-    `SELECT * FROM piezas WHERE red = 'bluesky' AND estado = 'aprobada' AND hora != ''
+    `SELECT * FROM piezas WHERE red = 'bluesky' AND estado = 'aprobada' AND hora != '' AND buffer_id = ''
      AND dia BETWEEN date(?, '-1 day') AND date(?, '+1 day') ORDER BY dia, hora, id`
   ).bind(new Date(ahora).toISOString().slice(0, 10), new Date(ahora).toISOString().slice(0, 10)).all();
   const listas = results.filter((p) => momentoPieza(p, ahora) === 'toca').slice(0, MAX_POR_VUELTA);

@@ -122,8 +122,8 @@ La sobriedad no funciona en TikTok. Los vídeos de pulso tienen que entrar por l
 **Cómo sale lo aprobado** (desde el 26 de noviembre):
 
 - Nacho revisa la escaleta en el panel y pulsa **«Confirmar escaleta»**: se aprueban de una vez las piezas que no haya cambiado ni descartado.
-- **Bluesky sale solo**, cada pieza a su hora. Por eso la **hora de cada pieza importa**: es la hora real de publicación. Si una pieza se aprueba más de 2 horas después de su hora, ya no sale sola.
-- **X lo publica Nacho** con «Compartir en X», que añade una tarjeta con la imagen de la noticia. Lo que falta aparece arriba del panel.
+- **Bluesky y X salen solos por Buffer** (desde el 1 de diciembre), cada pieza a su hora: al aprobarla, el panel la programa en Buffer. Por eso la **hora de cada pieza importa**: es la hora real de publicación. Si una pieza se aprueba más de 2 horas después de su hora, ya no sale sola.
+- El enlace a la noticia pone la tarjeta con su foto en las dos redes: **no hace falta imagen aparte**. Las piezas de X y Bluesky van **sin hilo** (un solo post cada una).
 - **TikTok** lo sube Nacho de momento.
 - Los enlaces a una noticia van siempre a `pulso.com.es/n/<id>`: esa página da a cada red la tarjeta con el titular y la foto de la noticia, y lleva al lector a la noticia en la web.
 

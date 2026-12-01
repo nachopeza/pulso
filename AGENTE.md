@@ -78,7 +78,7 @@ Así la portada nunca se queda con todo «de esta mañana»: lo que pasa a lo la
 | --- | --- |
 | `id` | Minúsculas y guiones, único: `champions-miercoles-25`. Nunca reutilices el de una noticia ya publicada. |
 | `propuesta` | `true` si recomiendas publicarla, `false` si es alternativa. |
-| `importancia` | Del 1 al 5. **5:** lo más importante del día (1 o 2 como mucho). **4:** muy relevante. **3:** normal, la mayoría. **2:** menor. **1:** relleno. La portada se ordena con este número y la edad: cada 8 horas una noticia «pesa» la mitad. |
+| `importancia` | Del 1 al 5. **Ojo: las de 4 y 5 mandan un aviso al móvil de los lectores** (máximo 6 al día; las de la edición de la mañana van en un único resumen). Pregúntate: ¿merece interrumpir a alguien? **5:** lo más importante del día (1 o 2 como mucho). **4:** muy relevante. **3:** normal, la mayoría. **2:** menor. **1:** relleno. La portada se ordena con este número y la edad: cada 8 horas una noticia «pesa» la mitad. |
 | `sustituye` | Opcional. `id` de una noticia publicada que esta actualiza. La vieja se retira cuando sale la nueva. |
 | `categoria` | `elecciones` (en la web, «29N»; desde el 7 de diciembre, «Política»: pactos, investidura, Gobierno, partidos), `espana` (lo que pasa en España y no es política de partidos), `sociedad` (educación, vivienda, igualdad, sucesos, consumo, lo que toca el día a día), `mundo`, `economia` (macro, empresas, mercados), `ciencia` (ciencia y salud: investigación, medicina, espacio, sanidad), `tecnologia`, `clima`, `cultura` o `deportes`. |
 | `momento` | `manana`, `tarde` o `noche`: cuándo le interesa más al lector. |

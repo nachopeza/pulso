@@ -18,6 +18,9 @@ bucket_name = "pulso-fotos"
 
 [vars]
 SITIO = "https://pulso.com.es"
+# Clave pública de los avisos push (la privada es el secreto VAPID_PRIVADA). No se cambia nunca:
+# todos los móviles suscritos dejarían de recibir avisos.
+VAPID_PUBLICA = "BGcoDXytqd8qGLPElW1jW0SjTHbF5qKsL8ERLJCmMg5O0mbhXCzn0JkZfhNhWP28XRhOE5k4R2uZq_bm7CqBUAM"
 # Cuenta de Bluesky donde se publican solas las piezas aprobadas.
 # Su contraseña de app va como secreto BSKY_CLAVE_APP en Cloudflare (nunca aquí).
 BSKY_USUARIO = "pulsomedio.bsky.social"

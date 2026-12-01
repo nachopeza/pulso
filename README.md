@@ -124,7 +124,8 @@ Si no carga, mira si el cortafuegos del Mac está bloqueando Python (Ajustes del
   - *Noticias*: buscador de todo, con editor, fotos, programar, retirar, destacar, fijar, corrección visible e historial con «volver a esta versión».
   - *Portada*: orden (automático o a mano) y anuncio.
   - *Momentos*: el bloque «mañana, tarde y noche».
-  - *Redes*: la escaleta del community manager, con aprobar, pedir cambio, descartar, copiar, abrir en X o Bluesky y marcar como publicada.
+  - *Redes*: la escaleta del community manager. Al aprobar, Bluesky y X se programan solos en Buffer (`servidor/buffer.js`); TikTok e Instagram, a mano.
+  - *Estadísticas*: visitas, lectores, Bluesky y los **avisos en el móvil** (cuántos los tienen y qué se ha mandado). En cada noticia publicada, «Enviar aviso» la avisa a mano.
   - *Usuarios*.
 - **Datos:**
   - Base de datos Cloudflare D1 `pulso`, con las tablas en `migraciones/`.
@@ -132,6 +133,11 @@ Si no carga, mira si el cortafuegos del Mac está bloqueando Python (Ajustes del
 - **Secretos en Cloudflare Pages:**
   - `AGENTE_KEY`: la clave con la que el agente entrega la edición.
   - `BREVO_KEY`: la clave de Brevo para enviar emails.
+  - `BUFFER_KEY`: la clave de la API de Buffer (redes).
+  - `VAPID_PRIVADA`: la clave privada de los avisos push (la pública, `VAPID_PUBLICA`, está en `wrangler.toml`). Se generó con `node scripts/claves-push.mjs`; **no se cambia nunca** (dejaría sin avisos a todos).
+- **Avisos en el móvil** (`servidor/push.js`, `servidor/avisos.js`, `sw.js`): los lectores los activan en el menú, sin cuenta (en iPhone, con pulso en la pantalla de inicio). Salen solos: noticias de importancia 4–5 (máximo 6 al día), cada Última hora nueva y el resumen de la mañana. Nada de 23:30 a 7:00, salvo Última hora.
+- **Reloj:** el Worker `pulso-reloj` (carpeta `reloj/`) llama cada 5 minutos a `/api/agente/reloj`: pone al día Buffer y manda el resumen de la mañana y los avisos que dependen de la hora.
+- **Pruebas:** `node --test pruebas/` (Node 22 o más).
 - **Probar en local:**
   1. Crea un archivo `.dev.vars` con `DEV=1` y `AGENTE_KEY=lo-que-quieras`. Con `DEV=1`, los emails salen por la Terminal en vez de enviarse.
   2. Ejecuta `npx wrangler d1 migrations apply pulso --local`.

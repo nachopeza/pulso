@@ -12,6 +12,7 @@
 // - Una suscripción que falla MAX_FALLOS veces seguidas se borra (también si alguien mete direcciones falsas).
 import { enviarPush } from './push.js';
 import { diaMadrid, isoMadrid, VISIBLE } from './comun.js';
+import { CATS } from './paginas.js';
 
 export const NIVELES = ['importante', 'ultimahora'];
 export const TOPE_DIA = 6;
@@ -85,7 +86,7 @@ export async function avisar(env, aviso, ahora = Date.now(), presupuesto = nuevo
   const r = await env.DB.prepare(
     `INSERT INTO avisos_enviados (clave, tipo, titulo, cuerpo, url, dia, creado, autor, pendientes) VALUES (?, ?, ?, ?, ?, ?, ?, ?, -1)
      ON CONFLICT (clave) DO NOTHING`
-  ).bind(String(aviso.clave), tipo, String(aviso.titulo || 'pulso').slice(0, 120), String(aviso.cuerpo || '').slice(0, 200),
+  ).bind(String(aviso.clave), tipo, String(aviso.titulo || 'pulso').slice(0, 120), String(aviso.cuerpo || '').slice(0, 250),
     String(aviso.url || '/'), dia, ahora, aviso.autor || 'sistema').run();
   if (r.meta.changes !== 1) return nada('ya avisado');
   const fila = await env.DB.prepare('SELECT * FROM avisos_enviados WHERE clave = ?').bind(String(aviso.clave)).first();
@@ -145,6 +146,12 @@ export async function terminarPendientes(env, presupuesto = nuevoPresupuesto(env
 
 const recorta = (t, max) => { const s = String(t || '').trim(); return s.length <= max ? s : `${s.slice(0, max - 1).replace(/\s+\S*$/, '')}…`; };
 
+// Cómo se lee una noticia en el aviso. En el iPhone el título se corta en una línea (y debajo iOS
+// pone «from pulso»), pero el cuerpo enseña unas 4: arriba la sección, y el titular entero en el cuerpo.
+export function textoAviso(n) {
+  return { titulo: CATS[n.categoria] || 'pulso', cuerpo: recorta(n.titular, 180) };
+}
+
 // Noticias recién publicadas → un aviso por cada una de importancia 4 o 5.
 // noticias = [{ id, importancia, titular, entradilla, sustituye? }]. Si actualiza a una ya avisada, no se repite.
 export async function avisarNoticias(env, noticias, ahora = Date.now(), presupuesto = nuevoPresupuesto(env)) {
@@ -152,7 +159,7 @@ export async function avisarNoticias(env, noticias, ahora = Date.now(), presupue
     .sort((x, y) => Number(y.importancia) - Number(x.importancia));
   for (const n of importantes) {
     if (await yaAvisada(env, n.id) || (n.sustituye && await yaAvisada(env, n.sustituye))) continue;
-    await avisar(env, { clave: `noticia:${n.id}`, tipo: 'importante', titulo: recorta(n.titular, 120), cuerpo: recorta(n.entradilla, 140), url: `/noticia/${n.id}` }, ahora, presupuesto);
+    await avisar(env, { clave: `noticia:${n.id}`, tipo: 'importante', ...textoAviso(n), url: `/noticia/${n.id}` }, ahora, presupuesto);
   }
 }
 
@@ -160,7 +167,7 @@ export async function avisarNoticias(env, noticias, ahora = Date.now(), presupue
 export async function avisarUltimaHora(env, u, ahora = Date.now()) {
   return avisar(env, {
     clave: `ultimahora:${u.desde}`, tipo: 'ultimahora', titulo: 'Última hora',
-    cuerpo: recorta(u.texto, 140), url: u.id ? `/noticia/${u.id}` : '/'
+    cuerpo: recorta(u.texto, 180), url: u.id ? `/noticia/${u.id}` : '/'
   }, ahora);
 }
 
@@ -183,19 +190,19 @@ export async function vueltaAvisos(env, ahora = Date.now()) {
     if (results.length) {
       res.manana = await avisar(env, {
         clave: `manana:${dia}`, tipo: 'manana', titulo: 'Lo que importa hoy',
-        cuerpo: recorta(`${results[0].titular}${results.length > 1 ? ` y ${results.length - 1} más` : ''}`, 160), url: '/'
+        cuerpo: results.slice(0, 3).map((f) => `· ${recorta(f.titular, 60)}`).join('\n'), url: '/'
       }, ahora, presupuesto);
     }
   }
   const { results: nuevas } = await env.DB.prepare(
-    `SELECT id, importancia, titular, datos FROM noticias
+    `SELECT id, importancia, titular, categoria, datos FROM noticias
      WHERE ${VISIBLE} AND importancia >= 4 AND publicar_en > ?2 AND (edicion IS NULL OR edicion NOT LIKE '% 1-manana')
        AND NOT EXISTS (SELECT 1 FROM avisos_enviados WHERE clave IN ('noticia:' || noticias.id, 'manual:' || noticias.id))`
   ).bind(ahora, ahora - 30 * 60 * 1000).all();
   if (nuevas.length) {
     await avisarNoticias(env, nuevas.map((f) => {
       const d = JSON.parse(f.datos || '{}');
-      return { id: f.id, importancia: f.importancia, titular: f.titular, entradilla: d.entradilla, sustituye: d.sustituye };
+      return { id: f.id, importancia: f.importancia, titular: f.titular, categoria: f.categoria, sustituye: d.sustituye };
     }), ahora, presupuesto);
     res.importantes = nuevas.length;
   }

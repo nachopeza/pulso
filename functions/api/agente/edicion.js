@@ -121,7 +121,7 @@ export async function onRequestPost({ request, env, waitUntil }) {
   // Una ronda ya está publicada: lo importante (4–5) avisa a los lectores al momento
   if (ronda) {
     const avisos = avisarNoticias(env, preparadas.filter((p) => p.propuesta).map((p) => ({
-      id: p.id, importancia: p.importancia, titular: p.datos.titular, entradilla: p.datos.entradilla, sustituye: p.sustituye
+      id: p.id, importancia: p.importancia, titular: p.datos.titular, categoria: p.datos.categoria, sustituye: p.sustituye
     }))).catch(() => null);
     if (waitUntil) waitUntil(avisos); else await avisos;
   }

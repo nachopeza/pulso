@@ -1764,7 +1764,7 @@ Escrutado: 98 %">${esc((v.detalle || []).join('\n'))}</textarea></div>
         <h2>Avisos en el móvil</h2>
         <div class="cifras">${tile('Con avisos', num(av.suscripciones.importante + av.suscripciones.ultimahora), `${num(av.suscripciones.ultimahora)} solo última hora`)}</div>
         ${av.avisos.length ? `<ul class="lista posts-est">${av.avisos.map((x) => `<li class="fila fila-sin-interruptor"><div class="fila-txt" style="grid-column:span 2">
-          <a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.titulo)}</a>
+          <a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.tipo === 'manana' || !x.cuerpo ? x.titulo : x.cuerpo)}</a>
           <div class="meta"><span>${fechaPost(x.creado)}</span><span>${esc(({ importante: 'Importante', ultimahora: 'Última hora', manana: 'Resumen', manual: 'A mano' })[x.tipo] || x.tipo)}</span><span>${num(x.enviados)} entregados</span>${x.fallidos ? `<span>${num(x.fallidos)} fallidos</span>` : ''}${x.pendientes ? `<span>${num(x.pendientes)} pendientes</span>` : ''}${x.autor !== 'sistema' ? `<span>${esc(x.autor)}</span>` : ''}</div></div></li>`).join('')}</ul>` : '<p class="nota">Todavía no se ha mandado ningún aviso.</p>'}
         <p class="nota" style="margin-top:10px">Salen solos: lo de importancia 4–5 (máximo 6 al día), la Última hora y el resumen de la mañana. Nada entre las 23:30 y las 7:00, salvo Última hora.</p>
       </section>` : ''}`;

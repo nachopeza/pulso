@@ -31,10 +31,11 @@ function noticia(id, { importancia = 3, publicar = a('07:00'), edicion = null, t
 
 test('ronda: avisa la noticia de importancia 4 y no la de 3', async () => {
   await avisarNoticias(env, [
-    { id: 'n4', importancia: 4, titular: 'Cuatro', entradilla: 'E4' },
-    { id: 'n3', importancia: 3, titular: 'Tres', entradilla: 'E3' }
+    { id: 'n4', importancia: 4, titular: 'Cuatro', entradilla: 'E4', categoria: 'mundo' },
+    { id: 'n3', importancia: 3, titular: 'Tres', entradilla: 'E3', categoria: 'mundo' }
   ], a('12:00'));
-  assert.deepEqual(claves(), [{ clave: 'noticia:n4', tipo: 'importante', titulo: 'Cuatro', cuerpo: 'E4' }]);
+  // En el iPhone el título se corta en una línea: va la sección, y el titular entero en el cuerpo
+  assert.deepEqual(claves(), [{ clave: 'noticia:n4', tipo: 'importante', titulo: 'Mundo', cuerpo: 'Cuatro' }]);
   assert.equal(entregas, 1);
 });
 
@@ -62,6 +63,7 @@ test('guardarUltimaHora dice si es nueva (texto distinto) o una actualización',
 test('avisarUltimaHora: llega aunque sea de madrugada y enlaza la noticia', async () => {
   const r = await avisarUltimaHora(env, { texto: 'Terremoto', id: 'sismo', desde: 123 }, a('03:00'));
   assert.equal(r.ok, true);
+  assert.deepEqual(claves().map((c) => [c.titulo, c.cuerpo]), [['Última hora', 'Terremoto']]);
   assert.deepEqual(env.DB.db.prepare('SELECT clave, tipo, url FROM avisos_enviados').all().map((f) => ({ ...f })),
     [{ clave: 'ultimahora:123', tipo: 'ultimahora', url: '/noticia/sismo' }]);
 });
@@ -71,7 +73,7 @@ test('reloj a las 7:05: un resumen de la mañana, sin avisos sueltos de sus noti
   noticia('m2', { importancia: 4, edicion: `${DIA} 1-manana` });
   noticia('m3', { importancia: 3, edicion: `${DIA} 1-manana` });
   await vueltaAvisos(env, a('07:05'));
-  assert.deepEqual(claves(), [{ clave: `manana:${DIA}`, tipo: 'manana', titulo: 'Lo que importa hoy', cuerpo: 'Lo gordo y 2 más' }]);
+  assert.deepEqual(claves(), [{ clave: `manana:${DIA}`, tipo: 'manana', titulo: 'Lo que importa hoy', cuerpo: '· Lo gordo\n· Titular m2\n· Titular m3' }]);
   await vueltaAvisos(env, a('07:10'));
   assert.equal(claves().length, 1);
   assert.equal(entregas, 1);
@@ -81,6 +83,12 @@ test('reloj antes de las 7:00: la edición de la mañana aún no se ve y no hay 
   noticia('m1', { importancia: 5, edicion: `${DIA} 1-manana` });
   await vueltaAvisos(env, a('06:55'));
   assert.equal(claves().length, 0);
+});
+
+test('un titular largo cabe entero en el cuerpo (hasta 180) y el título nunca pasa de la sección', async () => {
+  const largo = 'Al menos 50 muertos y decenas de desaparecidos en el naufragio de un cayuco con unas 300 personas frente a la costa de Mauritania';
+  await avisarNoticias(env, [{ id: 'l', importancia: 5, titular: largo, entradilla: '', categoria: 'zzz' }], a('12:00'));
+  assert.deepEqual(claves().map((c) => [c.titulo, c.cuerpo]), [['pulso', largo]]);
 });
 
 test('reloj: avisa una importante programada que salió hace 3 min, no una de hace 3 h', async () => {
@@ -105,6 +113,7 @@ test('panel: «Enviar aviso» manda la noticia una vez, solo a editores', async 
   const g = await (await onRequestGet({ env })).json();
   assert.deepEqual(g.suscripciones, { importante: 1, ultimahora: 0 });
   assert.equal(g.avisos[0].clave, 'manual:gorda');
+  assert.deepEqual([g.avisos[0].titulo, g.avisos[0].cuerpo], ['España', 'Algo que contar']);
   assert.equal(g.avisos[0].autor, 'e@x');
 });
 

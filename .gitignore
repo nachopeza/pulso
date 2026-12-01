@@ -2,3 +2,9 @@
 .wrangler/
 .dev.vars
 web/
+
+# Borradores que los agentes escriben antes de enviarlos con scripts/enviar.py (no van al repositorio)
+edicion.json
+ultimahora.json
+escaleta.json
+recuento.json

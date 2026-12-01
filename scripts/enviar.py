@@ -61,6 +61,10 @@ for i, base in enumerate(destinos):
             d = json.load(r)
         if es_escaleta:
             print(f"Escaleta entregada: {d['piezas']} piezas ({d['tanda']}, {d['dia']}). Nacho las revisa en el panel.")
+        elif d.get("tipo") == "ronda":
+            # La ronda sale al momento y nunca manda email: no hay nada que avisar
+            print(f"Ronda publicada a las {d['publicaA'][11:16]}: {d['propuestas']} de {d['noticias']} noticias ya están en la web. (Las rondas no mandan email.)")
+            sys.exit(0)
         else:
             print(f"Edición {d['tipo']} entregada: {d['noticias']} noticias, {d['propuestas']} propuestas para publicar.")
             print(f"Se publica sola a las {d['publicaA'][11:16]} si nadie la revisa antes.")

@@ -30,8 +30,6 @@ export async function onRequestGet({ env, params }) {
 <meta property="og:description" content="${esc(d.entradilla || 'Las noticias del día, en corto y con fuentes.')}">
 <meta property="og:url" content="${esc(`${sitio}/n/${f.id}`)}">
 <meta property="og:image" content="${esc(imagen)}">
-<meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:site" content="@pulsomedio">
 ${src ? '' : '<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">'}
 <meta property="og:image:alt" content="${esc(d.imagen?.alt || 'pulso: las noticias del día, en corto y con fuentes.')}">
 <meta name="twitter:card" content="summary_large_image">

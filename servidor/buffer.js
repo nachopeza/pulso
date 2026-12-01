@@ -1,4 +1,5 @@
-// Publicación automática en Bluesky y X a través de Buffer (buffer.com).
+// Publicación automática en Bluesky, X y TikTok a través de Buffer (buffer.com).
+// TikTok necesita además el vídeo de la pieza (se sube en el panel; ver servidor/videos.js).
 //
 // Cómo funciona:
 // - Cuando un editor aprueba una pieza de Bluesky o X en el panel, se programa en Buffer
@@ -17,12 +18,13 @@
 // Si hiciera falta fijarlos a mano: variables BUFFER_CANAL_BLUESKY y BUFFER_CANAL_X con el id del canal.
 import { horaMadrid } from './comun.js';
 import { momentoPieza, publicarPendientes } from './bluesky.js';
+import { videoDe } from './videos.js';
 
 const API = 'https://api.buffer.com';
 // Nuestras redes → el nombre que usa Buffer para cada una
-const SERVICIO = { bluesky: 'bluesky', x: 'twitter' };
+const SERVICIO = { bluesky: 'bluesky', x: 'twitter', tiktok: 'tiktok' };
 export const REDES_BUFFER = Object.keys(SERVICIO);
-const LIMITE = { bluesky: 300, x: 280 };
+const LIMITE = { bluesky: 300, x: 280, tiktok: 2200 };
 const RESERVANDO = 'reservando'; // buffer_id mientras se está creando el post (para que no salga dos veces)
 const MAX_POR_VUELTA = 12;
 
@@ -48,7 +50,8 @@ export async function canales(env) {
   const mapa = {};
   if (env.BUFFER_CANAL_BLUESKY) mapa.bluesky = { id: env.BUFFER_CANAL_BLUESKY, nombre: 'Bluesky' };
   if (env.BUFFER_CANAL_X) mapa.x = { id: env.BUFFER_CANAL_X, nombre: 'X' };
-  if (!mapa.bluesky || !mapa.x) {
+  if (env.BUFFER_CANAL_TIKTOK) mapa.tiktok = { id: env.BUFFER_CANAL_TIKTOK, nombre: 'TikTok' };
+  if (!mapa.bluesky || !mapa.x || !mapa.tiktok) {
     const { account } = await gql(env, 'query { account { organizations { id } } }');
     for (const org of account?.organizations || []) {
       const { channels } = await gql(env,
@@ -79,6 +82,7 @@ export async function redesAutomaticas(env) {
 // En X los enlaces cuentan siempre 23 caracteres; en Bluesky solo se añade si sigue cabiendo.
 export function textoParaRed(texto, red) {
   const ref = { x: 'x', bluesky: 'bsky' }[red];
+  if (!ref) return texto;   // en TikTok los enlaces del texto no se pueden tocar: se deja tal cual
   const con = texto.replace(/(https?:\/\/)?(www\.)?pulso\.com\.es(\/[^\s?#]*)?(\?[^\s#]*)?/gi, (m, esq, www, ruta = '', query = '') => {
     if (/[?&]ref=/.test(query)) return m;
     const fin = (ruta || '').match(/[.,;:!)»”"']+$/)?.[0] || '';
@@ -127,6 +131,9 @@ export async function programar(env, p, ahora = Date.now()) {
   if (momento === 'sin-hora' || momento === 'tarde') return { ok: false, motivo: momento };
   const canal = (await canales(env))[p.red];
   if (!canal) return { ok: false, motivo: `no hay canal de ${p.red} en Buffer` };
+  // TikTok sin vídeo no se puede programar: se queda aprobada esperando a que se suba
+  const video = p.red === 'tiktok' ? await videoDe(env, p.id) : null;
+  if (p.red === 'tiktok' && !video) return { ok: false, motivo: 'sin-video' };
 
   // Reserva atómica: solo sigue quien consigue marcarla
   const r = await env.DB.prepare(
@@ -139,6 +146,11 @@ export async function programar(env, p, ahora = Date.now()) {
     const input = { text: texto, channelId: canal.id, schedulingType: 'automatic' };
     if (momento === 'pronto') { input.mode = 'customScheduled'; input.dueAt = new Date(horaMadrid(p.dia, p.hora)).toISOString(); }
     else input.mode = 'shareNow';
+    if (p.red === 'tiktok') {
+      // Buffer descarga el vídeo de nuestra dirección pública y lo sube a TikTok; la portada, del segundo 1
+      const sitio = env.SITIO || 'https://pulso.com.es';
+      input.assets = [{ video: { url: `${sitio}${video.ruta}`, metadata: { thumbnailOffset: 1000 } } }];
+    }
     if (p.red === 'bluesky') {
       const tarjeta = await tarjetaBluesky(env, p, texto).catch(() => null);
       if (tarjeta) input.metadata = { bluesky: { linkAttachment: tarjeta } };
@@ -215,7 +227,7 @@ export async function programarPendientes(env, ahora = Date.now()) {
   for (const p of results) {
     const r = await programar(env, p, ahora);
     if (r.ok && r.id) programadas++;
-    else if (!r.ok && !['tarde', 'sin-hora'].includes(r.motivo)) fallidas.push({ id: p.id, motivo: r.motivo });
+    else if (!r.ok && !['tarde', 'sin-hora', 'sin-video'].includes(r.motivo)) fallidas.push({ id: p.id, motivo: r.motivo });
   }
   return { programadas, fallidas };
 }

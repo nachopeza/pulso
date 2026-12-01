@@ -1448,7 +1448,17 @@ Escrutado: 98 %">${esc((v.detalle || []).join('\n'))}</textarea></div>
         tarde: 'Pasó su hora hace más de 2 horas: ya no sale sola. Publícala a mano o cámbiale la hora.',
         'sin-hora': 'No tiene hora: ponle una para que salga sola.'
       }[p.momento]}</p>`);
+      // TikTok: sin vídeo no puede salir, aunque esté aprobada
+      if (p.red === 'tiktok' && !p.video && (p.momento === 'pronto' || p.momento === 'toca')) {
+        info.splice(0, 1, `<p class="sale-sola sale-tarde">Aprobada, pero falta el vídeo: súbelo y saldrá sola en TikTok a las ${esc(p.hora)}.</p>`);
+      }
       if (p.nota) info.push(`<p class="nota-cambio"><b>Cambio pedido:</b> ${esc(p.nota)}</p>`);
+      const elegir = (txt, clase) => `<label class="btn btn-fino ${clase}">${txt}<input type="file" accept="video/mp4,video/quicktime,.mp4,.mov" data-subir-video hidden></label>`;
+      const bloqueVideo = p.red !== 'tiktok' || ['publicada', 'descartada'].includes(p.estado) && !p.video ? '' : p.video
+        ? `<div class="pieza-video"><video src="${esc(p.video.ruta)}" controls preload="metadata" playsinline></video>
+            <div><p><b>Vídeo listo</b> (${p.video.tam < 1048576 ? `${Math.max(1, Math.round(p.video.tam / 1024))} KB` : `${(p.video.tam / 1048576).toFixed(1).replace('.', ',')} MB`})</p>
+            ${p.estado !== 'publicada' ? `${elegir('Cambiar vídeo', '')}<button class="btn btn-fino" type="button" data-quitar-video>Quitar</button>` : ''}</div></div>`
+        : `<div class="pieza-video falta"><p><b>Falta el vídeo.</b> Sube el MP4 vertical (9:16, hasta 95 MB): sin él no puede salir en TikTok.</p>${elegir('Subir vídeo', 'btn-principal')}</div>`;
       return `<li class="pieza pieza-${esc(p.estado)}${tarde(p) && p.estado === 'aprobada' && !solas.includes(p.red) ? ' pieza-tarde' : ''}" data-id="${p.id}" id="pieza-${p.id}">
         <div class="pieza-cab">
           <b class="pieza-hora">${esc(p.hora || '--:--')}</b>
@@ -1465,6 +1475,7 @@ Escrutado: 98 %">${esc((v.detalle || []).join('\n'))}</textarea></div>
             <button class="btn btn-fino" type="button" data-cancelar>Cancelar</button>
             <button class="btn btn-fino btn-principal" type="button" data-guardar>Guardar texto</button></div>
         </div>
+        ${bloqueVideo}
         ${p.noticia ? `<p class="pieza-noticia">Noticia: <a href="#/editar/${encodeURIComponent(p.noticia)}">${esc(p.titular_noticia || p.noticia)}</a></p>` : ''}
         ${p.visual || p.alt ? `<details class="desplegable"><summary>Imagen sugerida</summary>
           ${p.visual ? `<p class="texto-libre">${esc(p.visual)}</p>` : ''}
@@ -1526,7 +1537,32 @@ Escrutado: 98 %">${esc((v.detalle || []).join('\n'))}</textarea></div>
       c.textContent = `${n}/${LIMITE[red]}`;
       c.classList.toggle('pasado', n > LIMITE[red]);
     };
+    // Subir el vídeo de una pieza de TikTok
+    vista.onchange = async (e) => {
+      if (!e.target.matches('[data-subir-video]')) return;
+      const archivo = e.target.files?.[0];
+      const li = e.target.closest('[data-id]');
+      if (!archivo || !li) return;
+      if (archivo.size > 95 * 1024 * 1024) { avisar('El vídeo pesa más de 95 MB: expórtalo más ligero.', true); return; }
+      const tipo = archivo.type || (/\.mov$/i.test(archivo.name) ? 'video/quicktime' : 'video/mp4');
+      $$('[data-subir-video]', li).forEach((i) => { i.disabled = true; });
+      avisar(`Subiendo el vídeo (${(archivo.size / 1048576).toFixed(0)} MB)…`);
+      try {
+        const r = await api(`admin/redes/video?pieza=${li.dataset.id}`, { metodo: 'POST', cuerpo: archivo, tipo });
+        if (r.buffer?.ok && r.buffer.id) avisar('Vídeo subido y programado en Buffer');
+        else if (r.buffer && !r.buffer.ok && !['tarde', 'sin-hora'].includes(r.buffer.motivo)) avisar(`Vídeo subido, pero Buffer: ${r.buffer.motivo}`, true);
+        else avisar('Vídeo subido');
+        await repintar();
+      } catch (err) { avisar(err.message, true); $$('[data-subir-video]', li).forEach((i) => { i.disabled = false; }); }
+    };
     vista.onclick = async (e) => {
+      if (e.target.closest('[data-quitar-video]')) {
+        const li = e.target.closest('[data-id]');
+        if (!confirm('¿Quitar el vídeo de esta pieza? Si estaba programada en Buffer, se anula.')) return;
+        try { await api(`admin/redes/video?pieza=${li.dataset.id}`, { metodo: 'DELETE', cuerpo: {} }); avisar('Vídeo quitado'); await repintar(); }
+        catch (err) { avisar(err.message, true); }
+        return;
+      }
       if (e.target.closest('[data-ir]')) { e.preventDefault(); return irA(e.target.closest('[data-ir]').dataset.ir); }
       const li = e.target.closest('[data-id]');
       if (!li) return;

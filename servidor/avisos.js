@@ -8,7 +8,7 @@
 // - Una vuelta manda como mucho POR_VUELTA avisos (límite de peticiones de Cloudflare); el resto
 //   queda «pendiente» y lo termina el reloj con terminarPendientes().
 import { enviarPush } from './push.js';
-import { diaMadrid, isoMadrid } from './comun.js';
+import { diaMadrid, isoMadrid, VISIBLE } from './comun.js';
 
 export const NIVELES = ['importante', 'ultimahora'];
 export const TOPE_DIA = 6;
@@ -112,4 +112,68 @@ export async function terminarPendientes(env) {
   let n = 0;
   for (const a of results) n += (await mandarTanda(env, a)).enviados;
   return n;
+}
+
+// ---------- Qué se avisa ----------
+
+const recorta = (t, max) => { const s = String(t || '').trim(); return s.length <= max ? s : `${s.slice(0, max - 1).replace(/\s+\S*$/, '')}…`; };
+
+// Noticias recién publicadas → un aviso por cada una de importancia 4 o 5.
+// noticias = [{ id, importancia, titular, entradilla, sustituye? }]. Si actualiza a una ya avisada, no se repite.
+export async function avisarNoticias(env, noticias, ahora = Date.now()) {
+  const importantes = noticias.filter((n) => Number(n.importancia) >= 4)
+    .sort((x, y) => Number(y.importancia) - Number(x.importancia));
+  for (const n of importantes) {
+    if (n.sustituye) {
+      const ya = await env.DB.prepare('SELECT 1 FROM avisos_enviados WHERE clave = ?').bind(`noticia:${n.sustituye}`).first();
+      if (ya) continue;
+    }
+    await avisar(env, { clave: `noticia:${n.id}`, tipo: 'importante', titulo: recorta(n.titular, 120), cuerpo: recorta(n.entradilla, 140), url: `/noticia/${n.id}` }, ahora);
+  }
+}
+
+// Última hora nueva → aviso a todos (también a quien eligió «solo última hora»), a cualquier hora
+export async function avisarUltimaHora(env, u, ahora = Date.now()) {
+  return avisar(env, {
+    clave: `ultimahora:${u.desde}`, tipo: 'ultimahora', titulo: 'Última hora',
+    cuerpo: recorta(u.texto, 140), url: u.id ? `/noticia/${u.id}` : '/'
+  }, ahora);
+}
+
+// Lo que hace el reloj cada 5 minutos:
+// 1. El resumen de la mañana, en cuanto se ve la edición de la mañana (una vez al día).
+// 2. Las importantes que se han hecho visibles en la última media hora y aún no se han avisado
+//    (las programadas desde el panel, por ejemplo). Las de la edición de la mañana no:
+//    ya van en el resumen y si no, a las 7:00 llegarían seis avisos seguidos.
+// 3. Terminar los avisos que no cupieron en una vuelta.
+export async function vueltaAvisos(env, ahora = Date.now()) {
+  const dia = diaMadrid(ahora);
+  const manana = `${dia} 1-manana`;
+  const res = { manana: null, importantes: 0, pendientes: 0 };
+  const yaResumen = await env.DB.prepare('SELECT 1 FROM avisos_enviados WHERE clave = ?').bind(`manana:${dia}`).first();
+  if (!yaResumen) {
+    const { results } = await env.DB.prepare(
+      `SELECT titular FROM noticias WHERE edicion = ?2 AND ${VISIBLE} ORDER BY importancia DESC, destacado DESC, publicar_en`
+    ).bind(ahora, manana).all();
+    if (results.length) {
+      res.manana = await avisar(env, {
+        clave: `manana:${dia}`, tipo: 'manana', titulo: 'Lo que importa hoy',
+        cuerpo: recorta(`${results[0].titular}${results.length > 1 ? ` y ${results.length - 1} más` : ''}`, 160), url: '/'
+      }, ahora);
+    }
+  }
+  const { results: nuevas } = await env.DB.prepare(
+    `SELECT id, importancia, titular, datos FROM noticias
+     WHERE ${VISIBLE} AND importancia >= 4 AND publicar_en > ?2 AND (edicion IS NULL OR edicion NOT LIKE '% 1-manana')
+       AND NOT EXISTS (SELECT 1 FROM avisos_enviados WHERE clave = 'noticia:' || noticias.id)`
+  ).bind(ahora, ahora - 30 * 60 * 1000).all();
+  if (nuevas.length) {
+    await avisarNoticias(env, nuevas.map((f) => {
+      const d = JSON.parse(f.datos || '{}');
+      return { id: f.id, importancia: f.importancia, titular: f.titular, entradilla: d.entradilla, sustituye: d.sustituye };
+    }), ahora);
+    res.importantes = nuevas.length;
+  }
+  res.pendientes = await terminarPendientes(env);
+  return res;
 }

@@ -1,4 +1,4 @@
-# Worker aparte (no es parte de la web): solo tiene el reloj de Bluesky.
+# Worker aparte (no es parte de la web): el reloj de redes (Buffer) y de los avisos push.
 # Publicarlo: cd reloj && npx wrangler deploy
 # Su clave: npx wrangler secret put CLAVE < ~/.pulso-agente-key
 name = "pulso-reloj"

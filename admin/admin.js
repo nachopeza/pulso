@@ -732,6 +732,7 @@
           <a class="btn btn-fino" target="_blank" rel="noopener" href="https://x.com/intent/post?text=${encodeURIComponent(n.titular)}&url=${encodeURIComponent(urlNoticia(n.id))}">En X</a>
           <a class="btn btn-fino" target="_blank" rel="noopener" href="https://bsky.app/intent/compose?text=${encodeURIComponent(`${n.titular} ${urlNoticia(n.id)}`)}">En Bluesky</a>
           <button class="btn btn-fino" type="button" id="copiar">Copiar enlace</button>
+          ${pub ? '<button class="btn btn-fino" type="button" id="enviar-aviso">Enviar aviso</button>' : ''}
           <a class="btn btn-fino" target="_blank" rel="noopener" href="${esc(urlNoticia(n.id))}">Ver en la web</a>
         </div>
       </section>` : ''}
@@ -768,6 +769,16 @@
     $('#copiar')?.addEventListener('click', async () => {
       try { await navigator.clipboard.writeText(urlNoticia(n.id)); avisar('Enlace copiado'); }
       catch (e) { prompt('Copia el enlace:', urlNoticia(n.id)); }
+    });
+    // Aviso push a mano a todos los lectores con «Lo importante» (una vez por noticia)
+    $('#enviar-aviso')?.addEventListener('click', async (ev) => {
+      if (!confirm('Se manda un aviso al móvil de todos los lectores que tienen activado «Lo importante». Solo se puede una vez por noticia. ¿Seguimos?')) return;
+      ev.target.disabled = true;
+      try {
+        const r = await api('admin/avisos', { metodo: 'POST', cuerpo: { noticia: n.id } });
+        if (r.motivo === 'ya avisado') avisar('Esta noticia ya se avisó a mano.', true);
+        else avisar(`Aviso enviado a ${r.enviados} ${r.enviados === 1 ? 'dispositivo' : 'dispositivos'}${r.pendientes ? ` (y ${r.pendientes} más en unos minutos)` : ''}.`);
+      } catch (e) { avisar(e.message, true); ev.target.disabled = false; }
     });
     sucio = false;
   }
@@ -1649,7 +1660,7 @@ Escrutado: 98 %">${esc((v.detalle || []).join('\n'))}</textarea></div>
   async function vistaEstadisticas(diasPedidos) {
     const dias = ['7', '30', '90'].includes(diasPedidos) ? diasPedidos : '7';
     vista.innerHTML = '<p class="cargando">Cargando…</p>';
-    const e = await api(`admin/estadisticas?dias=${dias}`);
+    const [e, av] = await Promise.all([api(`admin/estadisticas?dias=${dias}`), api('admin/avisos').catch(() => null)]);
     const suma = (k) => e.serie.reduce((t, d) => t + (d[k] || 0), 0);
     const max = Math.max(1, ...e.serie.map((d) => d.unicos));
     const sinDatos = suma('pagina') === 0;
@@ -1712,7 +1723,15 @@ Escrutado: 98 %">${esc((v.detalle || []).join('\n'))}</textarea></div>
           <a href="${esc(p.enlace)}" target="_blank" rel="noopener">${esc(p.texto)}</a>
           <div class="meta"><span>${p.fecha ? fechaPost(Date.parse(p.fecha)) : ''}</span><span>${p.gusta} me gusta</span><span>${p.reposts} reposts</span><span>${p.respuestas} respuestas</span></div></div></li>`).join('')}</ul>
         <p class="nota" style="margin-top:10px">X no da estos datos gratis: míralos en x.com/pulsomedio → Analíticas.</p>`}
-      </section>`;
+      </section>
+      ${av ? `<section class="bloque">
+        <h2>Avisos en el móvil</h2>
+        <div class="cifras">${tile('Con avisos', num(av.suscripciones.importante + av.suscripciones.ultimahora), `${num(av.suscripciones.ultimahora)} solo última hora`)}</div>
+        ${av.avisos.length ? `<ul class="lista posts-est">${av.avisos.map((x) => `<li class="fila fila-sin-interruptor"><div class="fila-txt" style="grid-column:span 2">
+          <a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.titulo)}</a>
+          <div class="meta"><span>${fechaPost(x.creado)}</span><span>${esc(({ importante: 'Importante', ultimahora: 'Última hora', manana: 'Resumen', manual: 'A mano' })[x.tipo] || x.tipo)}</span><span>${num(x.enviados)} entregados</span>${x.fallidos ? `<span>${num(x.fallidos)} fallidos</span>` : ''}${x.pendientes ? `<span>${num(x.pendientes)} pendientes</span>` : ''}${x.autor !== 'sistema' ? `<span>${esc(x.autor)}</span>` : ''}</div></div></li>`).join('')}</ul>` : '<p class="nota">Todavía no se ha mandado ningún aviso.</p>'}
+        <p class="nota" style="margin-top:10px">Salen solos: lo de importancia 4–5 (máximo 6 al día), la Última hora y el resumen de la mañana. Nada entre las 23:30 y las 7:00, salvo Última hora.</p>
+      </section>` : ''}`;
   }
 
   async function vistaUsuarios() {

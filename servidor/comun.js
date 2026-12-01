@@ -85,17 +85,22 @@ export function limpiarUltimaHora(v, ahora = Date.now()) {
   return { valor: u, errores };
 }
 // Guarda (o quita, con null) la última hora. Si algo no vale, lanza un error con el motivo.
+// Devuelve { nueva, valor }: «nueva» si el titular cambia (una actualización del mismo no cuenta);
+// es lo que decide si se manda aviso a los lectores.
 export async function guardarUltimaHora(env, v, autor) {
-  let valor = null;
+  let valor = null, u = null;
   if (v) {
-    const { valor: u, errores } = limpiarUltimaHora(v);
-    if (errores.length) throw new Error(errores.join(' '));
+    const r = limpiarUltimaHora(v);
+    if (r.errores.length) throw new Error(r.errores.join(' '));
+    u = r.valor;
     valor = JSON.stringify(u);
   }
+  const previa = await leerUltimaHora(env);
   await env.DB.prepare(
     `INSERT INTO ajustes (clave, valor, autor, actualizado) VALUES ('ultimahora', ?, ?, ?)
      ON CONFLICT (clave) DO UPDATE SET valor = excluded.valor, autor = excluded.autor, actualizado = excluded.actualizado`
   ).bind(valor, autor, Date.now()).run();
+  return { nueva: Boolean(u && u.texto !== previa?.texto), valor: u };
 }
 
 // ---------- Respuestas ----------

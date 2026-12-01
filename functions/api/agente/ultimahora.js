@@ -5,8 +5,9 @@
 // Sale al momento (no espera a ninguna edición): es para resultados y noticias que no pueden esperar.
 // Si se vuelve a enviar, sustituye a la anterior (así se van actualizando los resultados).
 import { json, fallo, leerJSON, igualesSeguro, guardarUltimaHora, enviarEmail } from '../../../servidor/comun.js';
+import { avisarUltimaHora } from '../../../servidor/avisos.js';
 
-export async function onRequestPost({ request, env }) {
+export async function onRequestPost({ request, env, waitUntil }) {
   const clave = (request.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '');
   if (!env.AGENTE_KEY || !clave || !(await igualesSeguro(clave, env.AGENTE_KEY))) return fallo('Clave del agente no válida.', 401);
   const c = await leerJSON(request);
@@ -17,8 +18,14 @@ export async function onRequestPost({ request, env }) {
   }
   const previa = await env.DB.prepare("SELECT valor FROM ajustes WHERE clave = 'ultimahora'").first();
   const textoPrevio = previa ? (JSON.parse(previa.valor || 'null') || {}).texto : null;
-  try { await guardarUltimaHora(env, c.quitar ? null : c, 'agente'); }
+  let guardada;
+  try { guardada = await guardarUltimaHora(env, c.quitar ? null : c, 'agente'); }
   catch (e) { return fallo(e.message); }
+  // Una Última hora nueva avisa a los lectores que tienen los avisos activados
+  if (guardada.nueva) {
+    const p = avisarUltimaHora(env, guardada.valor).catch(() => null);
+    if (waitUntil) waitUntil(p); else await p;
+  }
   // Una Última hora NUEVA (no una actualización de la misma) avisa por email al equipo:
   // con las rondas cada 45 minutos, es lo único que llega por correo además de la edición de la mañana.
   let email = false;

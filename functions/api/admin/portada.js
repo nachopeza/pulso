@@ -2,6 +2,7 @@
 // PUT /api/admin/portada { orden: [ids] | 'automatico' } o { anuncio: {texto, url} | null }
 //                        o { ultimaHora: {texto, detalle, id, horas} | null }
 import { json, fallo, leerJSON, filaPanel, puede, VISIBLE, PORTADA_HORAS, montarPortada, leerUltimaHora, guardarUltimaHora } from '../../../servidor/comun.js';
+import { avisarUltimaHora } from '../../../servidor/avisos.js';
 
 export async function onRequestGet({ env }) {
   const ahora = Date.now();
@@ -17,7 +18,7 @@ export async function onRequestGet({ env }) {
   return json({ noticias: filas.map((f) => filaPanel(f, ahora)), aMano, ultimaHora, anuncio: a?.valor ? JSON.parse(a.valor) : null });
 }
 
-export async function onRequestPut({ request, env, data }) {
+export async function onRequestPut({ request, env, data, waitUntil }) {
   if (!puede.publicar(data.usuario)) return fallo('Solo un editor puede cambiar la portada.', 403);
   const cuerpo = await leerJSON(request);
   if (cuerpo?.orden === 'automatico') {
@@ -33,9 +34,15 @@ export async function onRequestPut({ request, env, data }) {
     return json({ ok: true });
   }
   if (cuerpo && 'ultimaHora' in cuerpo) {
-    try { await guardarUltimaHora(env, cuerpo.ultimaHora, data.usuario.email); }
+    let guardada;
+    try { guardada = await guardarUltimaHora(env, cuerpo.ultimaHora, data.usuario.email); }
     catch (e) { return fallo(e.message); }
-    return json({ ok: true });
+    // Una Última hora nueva (titular distinto) avisa a los lectores con los avisos activados
+    if (guardada.nueva) {
+      const p = avisarUltimaHora(env, guardada.valor).catch(() => null);
+      if (waitUntil) waitUntil(p); else await p;
+    }
+    return json({ ok: true, avisada: guardada.nueva });
   }
   if (cuerpo && 'anuncio' in cuerpo) {
     const a = cuerpo.anuncio;

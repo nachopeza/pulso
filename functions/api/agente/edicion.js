@@ -16,8 +16,9 @@ import {
   json, fallo, leerJSON, igualesSeguro, limpiarNoticia, importarFoto, versionStmt, enviarEmail,
   diaMadrid, horaMadrid, isoMadrid, VISIBLE, MOMENTOS, EDICIONES, claveEdicion
 } from '../../../servidor/comun.js';
+import { avisarNoticias } from '../../../servidor/avisos.js';
 
-export async function onRequestPost({ request, env }) {
+export async function onRequestPost({ request, env, waitUntil }) {
   const clave = (request.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '');
   if (!env.AGENTE_KEY || !clave || !(await igualesSeguro(clave, env.AGENTE_KEY))) return fallo('Clave del agente no válida.', 401);
 
@@ -117,6 +118,13 @@ export async function onRequestPost({ request, env }) {
     ).bind(autoEn, JSON.stringify(juntos), ahora));
   }
   await env.DB.batch(stmts);
+  // Una ronda ya está publicada: lo importante (4–5) avisa a los lectores al momento
+  if (ronda) {
+    const avisos = avisarNoticias(env, preparadas.filter((p) => p.propuesta).map((p) => ({
+      id: p.id, importancia: p.importancia, titular: p.datos.titular, entradilla: p.datos.entradilla, sustituye: p.sustituye
+    }))).catch(() => null);
+    if (waitUntil) waitUntil(avisos); else await avisos;
+  }
 
   // 4. Aviso por email a quien puede publicar, con toda la edición para revisarla desde el móvil
   const { results: equipo } = await env.DB.prepare("SELECT email FROM usuarios WHERE activo = 1 AND rol IN ('admin', 'editor')").all();

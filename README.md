@@ -179,7 +179,7 @@ El agente **solo** edita este archivo. Cada vez que lo cambie, debe actualizar `
 | `anuncio` | `null` (se ve «Espacio publicitario») o `{ "texto": "...", "url": "https://..." }`. Solo hay un anuncio. |
 | `momentos` | Resumen de Mañana, Tarde y Noche: 2-3 puntos, cada uno con el `id` de la noticia a la que salta. |
 | `id` | Único, en minúsculas, sin tildes ni espacios (`como-votar-29n`). Es el enlace que se comparte: no lo cambies después de publicar. |
-| `categoria` | `elecciones`, `espana`, `mundo`, `economia`, `tecnologia`, `clima`, `cultura` o `deportes`. |
+| `categoria` | `elecciones` (29N; desde el 7 de diciembre, Política), `espana`, `sociedad`, `mundo`, `economia`, `ciencia` (ciencia y salud), `tecnologia`, `clima`, `cultura` o `deportes`. |
 | `momento` | `manana`, `tarde` o `noche`. |
 | `fecha` | Fecha de publicación (ISO 8601). Se muestra como «hace 2 h». |
 | `destacado` | `true` en una sola noticia: sale la primera y ocupa dos columnas en la Lista. |

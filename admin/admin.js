@@ -13,9 +13,11 @@
 //  Todo se guarda a través de /api/… (carpeta functions/ del proyecto).
 // =====================================================================
 {
+  // «elecciones» se llama 29N hasta el 6 de diciembre de 2026 y «Política» desde el 7
+  const POLITICA = Date.now() >= Date.parse('2026-12-07T00:00:00+01:00') ? 'Política' : '29N';
   const CATS = {
-    elecciones: '29N', espana: 'España', mundo: 'Mundo', economia: 'Economía',
-    tecnologia: 'Tecnología', clima: 'Clima', cultura: 'Cultura', deportes: 'Deportes'
+    elecciones: POLITICA, espana: 'España', sociedad: 'Sociedad', mundo: 'Mundo', economia: 'Economía',
+    ciencia: 'Ciencia y salud', tecnologia: 'Tecnología', clima: 'Clima', cultura: 'Cultura', deportes: 'Deportes'
   };
   const MOMENTOS = { manana: 'Mañana', tarde: 'Tarde', noche: 'Noche' };
   const ROLES = { admin: 'Administración', editor: 'Edición', redactor: 'Redacción' };
@@ -1235,8 +1237,8 @@ Escrutado: 98 %">${esc((v.detalle || []).join('\n'))}</textarea></div>
 
   // Tarjeta 1200×675 para acompañar el post (sobre todo en X, donde no se puede publicar solo)
   const SECCION = {
-    elecciones: ['29N', '#FFD400'], espana: ['España', '#FFB08A'], mundo: ['Mundo', '#94D9FF'], economia: ['Economía', '#C8EF95'],
-    tecnologia: ['Tecnología', '#D3C4FF'], clima: ['Clima', '#86E8D2'], cultura: ['Cultura', '#FFD59A'], deportes: ['Deportes', '#B9ECFF']
+    elecciones: [POLITICA, '#FFD400'], espana: ['España', '#FFB08A'], sociedad: ['Sociedad', '#FFC6D9'], mundo: ['Mundo', '#94D9FF'],
+    economia: ['Economía', '#C8EF95'], ciencia: ['Ciencia y salud', '#B7C6FF'], tecnologia: ['Tecnología', '#D3C4FF'], clima: ['Clima', '#86E8D2'], cultura: ['Cultura', '#FFD59A'], deportes: ['Deportes', '#B9ECFF']
   };
   const cargarImagen = (src, cors) => new Promise((ok, mal) => {
     const i = new Image();

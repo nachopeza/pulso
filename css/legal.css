@@ -148,8 +148,10 @@ a:focus-visible { outline: 3px solid var(--marca); outline-offset: 2px; border-r
 /* ---------- Páginas del servidor: noticia suelta y hemeroteca ---------- */
 [data-cat=elecciones] { --c: #ffd400; }
 [data-cat=espana]     { --c: #ffb08a; }
+[data-cat=sociedad]   { --c: #ffc6d9; }
 [data-cat=mundo]      { --c: #94d9ff; }
 [data-cat=economia]   { --c: #c8ef95; }
+[data-cat=ciencia]    { --c: #b7c6ff; }
 [data-cat=tecnologia] { --c: #d3c4ff; }
 [data-cat=clima]      { --c: #86e8d2; }
 [data-cat=cultura]    { --c: #ffd59a; }

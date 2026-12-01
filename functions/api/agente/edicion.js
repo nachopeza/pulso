@@ -2,7 +2,8 @@
 // Necesita la cabecera "Authorization: Bearer <AGENTE_KEY>".
 //
 // Cuerpo: {
-//   tipo: 'manana' | 'tarde' | 'noche',   (opcional, 'manana' por defecto)
+//   tipo: 'manana' | 'ronda' | 'tarde' | 'noche' | 'especial',   (opcional, 'manana' por defecto)
+//         'ronda' = la actualización de cada 45 minutos: sale al momento, sin email y sin tocar el orden a mano
 //   noticias: [{ id, …campos de la noticia…, propuesta: true|false, importancia: 1-5,
 //                destacado?: true, fijada?: true, sustituye?: "id" }],
 //   momentos: { manana, tarde, noche },   (opcional; los que no vengan se quedan como estaban)
@@ -24,13 +25,15 @@ export async function onRequestPost({ request, env }) {
   if (!Array.isArray(c?.noticias) || !c.noticias.length) return fallo('La edición no trae noticias.');
   if (c.noticias.length > 20) return fallo('Como mucho 20 noticias por edición.');
   const tipo = c.tipo || 'manana';
-  if (!EDICIONES[tipo]) return fallo('El tipo de edición tiene que ser "manana", "tarde", "noche" o "especial".');
+  if (!EDICIONES[tipo]) return fallo('El tipo de edición tiene que ser "manana", "ronda", "tarde", "noche" o "especial".');
+  const ronda = !!EDICIONES[tipo].alMomento;
+  if (ronda && c.noticias.length > 6) return fallo('Una ronda trae como mucho 6 noticias: solo lo nuevo o lo que ha cambiado.');
 
   const ahora = Date.now();
   const dia = diaMadrid(ahora);
-  const edicion = claveEdicion(dia, tipo);
-  // Sale sola a su hora; si el agente llega tarde, media hora después de entregarla
-  const autoEn = Math.max(horaMadrid(dia, EDICIONES[tipo].hora), ahora + 30 * 60 * 1000);
+  const edicion = claveEdicion(dia, tipo, ahora);
+  // La ronda sale al momento. Las demás, a su hora; si el agente llega tarde, media hora después de entregarla
+  const autoEn = ronda ? ahora : Math.max(horaMadrid(dia, EDICIONES[tipo].hora), ahora + 30 * 60 * 1000);
 
   // 1. Comprobar todo antes de guardar nada: si algo falla, no entra nada y el agente lo corrige
   const errores = [];
@@ -83,8 +86,9 @@ export async function onRequestPost({ request, env }) {
   }
 
   // 3. Guardar
-  // Una edición nueva devuelve la portada al orden automático
-  const stmts = [env.DB.prepare('UPDATE noticias SET orden = NULL WHERE orden IS NOT NULL')];
+  // Una edición nueva devuelve la portada al orden automático (las rondas no: llegan cada 45 minutos
+  // y borrarían el orden que hayas puesto a mano en el panel)
+  const stmts = ronda ? [] : [env.DB.prepare('UPDATE noticias SET orden = NULL WHERE orden IS NOT NULL')];
   const retirar = new Set((Array.isArray(c.retirar) ? c.retirar : []).slice(0, 40).map(String));
   for (const p of preparadas) {
     if (p.propuesta) p.datos.fecha = isoMadrid(autoEn);
@@ -138,6 +142,8 @@ export async function onRequestPost({ request, env }) {
     if (f) retiradas.push(`- ${f.titular}`);
   }
   const ed = EDICIONES[tipo];
+  // Las rondas ya están publicadas: no se manda email (serían más de 20 al día). Se revisan en el panel.
+  if (ronda) return json({ ok: true, dia, tipo, edicion, publicaA: isoMadrid(autoEn), noticias: preparadas.length, propuestas: propuestas.length, email: false });
   const emailOk = equipo.length ? await enviarEmail(env, {
     para: equipo.map((u) => u.email),
     asunto: `Edición ${ed.nombre} lista: ${propuestas.length} propuestas de ${preparadas.length}, sale sola a las ${hora}`,

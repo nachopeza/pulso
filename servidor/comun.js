@@ -1,22 +1,28 @@
 // Piezas que comparten todas las funciones del servidor (carpeta functions/).
 // Cloudflare las junta en un solo archivo al publicar.
 
-export const CATEGORIAS = ['elecciones', 'espana', 'mundo', 'economia', 'tecnologia', 'clima', 'cultura', 'deportes'];
+export const CATEGORIAS = ['elecciones', 'espana', 'sociedad', 'mundo', 'economia', 'ciencia', 'tecnologia', 'clima', 'cultura', 'deportes'];
 export const MOMENTOS = ['manana', 'tarde', 'noche'];
 export const ROLES = ['admin', 'editor', 'redactor'];
 const HORA = 60 * 60 * 1000;
 export const PORTADA_HORAS = 48;
 
-// Tres ediciones al día. La de la mañana es la completa; las otras actualizan.
-// La clave de la edición ("2026-11-26 2-tarde") se ordena bien como texto.
+// Desde diciembre de 2026: la edición de la mañana (la grande, sale a las 7:00 y avisa por email)
+// y, cada 45 minutos hasta medianoche, una «ronda»: lo nuevo o lo que ha cambiado, que sale al momento.
+// "tarde" y "noche" siguen valiendo (ediciones antiguas y por si hace falta volver a ellas).
+// La clave de la edición ("2026-11-26 2-tarde", "2026-12-01 2-ronda-1015") se ordena bien como texto.
 export const EDICIONES = {
   manana: { n: 1, hora: '07:00', nombre: 'de la mañana' },
+  // Sale al momento de entregarla (sin espera ni email); en la clave va la hora de Madrid
+  ronda: { n: 2, hora: null, nombre: 'de última hora', alMomento: true },
   tarde: { n: 2, hora: '14:00', nombre: 'de la tarde' },
   noche: { n: 3, hora: '21:00', nombre: 'de la noche' },
   // Solo para noches señaladas (resultados del 29N): sale media hora después de entregarla como pronto
   especial: { n: 4, hora: '23:30', nombre: 'especial' }
 };
-export const claveEdicion = (dia, tipo) => `${dia} ${EDICIONES[tipo].n}-${tipo}`;
+export const claveEdicion = (dia, tipo, ahora = Date.now()) => (tipo === 'ronda'
+  ? `${dia} ${EDICIONES.ronda.n}-ronda-${new Date(ahora).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Europe/Madrid' }).replace(':', '')}`
+  : `${dia} ${EDICIONES[tipo].n}-${tipo}`);
 export function leerEdicion(clave) {
   const [dia, resto = '1-manana'] = String(clave || '').split(' ');
   const tipo = resto.split('-')[1] || 'manana';

@@ -4,7 +4,7 @@
 //         o { quitar: true }
 // Sale al momento (no espera a ninguna edición): es para resultados y noticias que no pueden esperar.
 // Si se vuelve a enviar, sustituye a la anterior (así se van actualizando los resultados).
-import { json, fallo, leerJSON, igualesSeguro, guardarUltimaHora } from '../../../servidor/comun.js';
+import { json, fallo, leerJSON, igualesSeguro, guardarUltimaHora, enviarEmail } from '../../../servidor/comun.js';
 
 export async function onRequestPost({ request, env }) {
   const clave = (request.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '');
@@ -15,7 +15,29 @@ export async function onRequestPost({ request, env }) {
     const existe = await env.DB.prepare("SELECT id FROM noticias WHERE id = ? AND estado = 'publicada'").bind(String(c.id)).first();
     if (!existe) return fallo(`No hay ninguna noticia publicada con id «${c.id}». Publícala antes o quita "id".`);
   }
+  const previa = await env.DB.prepare("SELECT valor FROM ajustes WHERE clave = 'ultimahora'").first();
+  const textoPrevio = previa ? (JSON.parse(previa.valor || 'null') || {}).texto : null;
   try { await guardarUltimaHora(env, c.quitar ? null : c, 'agente'); }
   catch (e) { return fallo(e.message); }
-  return json({ ok: true });
+  // Una Última hora NUEVA (no una actualización de la misma) avisa por email al equipo:
+  // con las rondas cada 45 minutos, es lo único que llega por correo además de la edición de la mañana.
+  let email = false;
+  if (!c.quitar && c.texto && c.texto !== textoPrevio) {
+    const { results: equipo } = await env.DB.prepare("SELECT email FROM usuarios WHERE activo = 1 AND rol IN ('admin', 'editor')").all();
+    if (equipo.length) {
+      email = await enviarEmail(env, {
+        para: equipo.map((u) => u.email),
+        asunto: `Última hora publicada: ${String(c.texto).slice(0, 90)}`,
+        boton: { texto: 'Revisar en el panel', url: `${env.SITIO}/admin/#/portada` },
+        texto: [
+          'El agente ha puesto una Última hora en la portada. Ya se ve en la web.',
+          String(c.texto),
+          ...(Array.isArray(c.detalle) ? c.detalle.slice(0, 5).map((x) => `  · ${x}`) : []),
+          'Si no debe estar, quítala desde el panel (Portada → Última hora).',
+          'pulso'
+        ].join('\n\n')
+      }).catch(() => false);
+    }
+  }
+  return json({ ok: true, email });
 }

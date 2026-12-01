@@ -63,11 +63,14 @@
 }
 
 /* Un color por sección. Son tonos claros para que la tinta oscura se lea siempre.
-   El 29N va en amarillo de marca: evitamos rojo, azul, verde y morado por asociarse a partidos. */
+   El 29N (desde el 7 de diciembre, «Política») va en amarillo de marca: evitamos rojo, azul,
+   verde y morado por asociarse a partidos. Sociedad en rosa y Ciencia y salud en azul lavanda. */
 [data-cat=elecciones] { --c: #ffd400; }
 [data-cat=espana]     { --c: #ffb08a; }
+[data-cat=sociedad]   { --c: #ffc6d9; }
 [data-cat=mundo]      { --c: #94d9ff; }
 [data-cat=economia]   { --c: #c8ef95; }
+[data-cat=ciencia]    { --c: #b7c6ff; }
 [data-cat=tecnologia] { --c: #d3c4ff; }
 [data-cat=clima]      { --c: #86e8d2; }
 /* Verifica (#ffa8bb) queda reservada para más adelante */
@@ -1522,3 +1525,68 @@ main.arrastrando { will-change: transform, opacity; }
 .rio li.misma-hora time { position: relative; }
 .rio li.misma-hora time::before { content: ""; position: absolute; left: 6px; top: -11px; bottom: -11px; width: 2px; border-radius: 1px; background: var(--linea); }
 .rio li.misma-hora:has(+ li:not(.misma-hora)) time::before, .rio li.misma-hora:last-child time::before { bottom: 50%; }
+
+/* =====================================================================
+   Segunda edición (diciembre 2026)
+   ===================================================================== */
+
+/* Pastilla de la cabecera sin cuenta atrás: el pulso de la web («Actualizado hace 12 min»).
+   Superficie suave en vez de amarillo: el amarillo se reserva para lo que pide atención. */
+.cuenta.cuenta-vivo { align-items: center; gap: 7px; background: var(--sup); color: var(--tinta); font-weight: 550; }
+.cuenta.cuenta-vivo strong { font-weight: 750; font-stretch: 100%; }
+.cuenta-vivo .vivo { width: 7px; height: 7px; background: var(--suave); box-shadow: none; animation: none; }
+.cuenta-vivo .vivo.fresca { background: var(--marca); box-shadow: 0 0 0 0 rgb(255 212 0 / 0.6); animation: vivo 2s infinite; }
+@media (max-width: 400px) { .cuenta-larga { display: none; } }
+
+/* «Nuevo»: lo que ha entrado desde tu última visita */
+.es-nuevo {
+  display: inline-flex; align-items: center; padding: 2px 7px; border-radius: 99px;
+  background: var(--marca); color: var(--oscuro); font-size: 11.5px; font-weight: 800; line-height: 1.3; letter-spacing: 0.01em;
+}
+.carta .es-nuevo { background: rgb(255 255 255 / 0.7); }
+.rio .es-nuevo { margin-left: 4px; font-size: 10.5px; padding: 1px 6px; }
+.saludo p b, .lema b { color: var(--tinta); font-weight: 750; }
+
+/* Página de resultados del 29N (en la ficha): una sola columna, cómoda de leer */
+.rc-ficha { margin-top: 18px; padding: 0; background: none; border: 0; }
+.rc-ficha:has(.rc-izq) { grid-template-columns: minmax(0, 1fr); }
+.rc-ficha .rc-hemi { max-width: 460px; width: 100%; justify-self: center; }
+/* La cabecera del bloque ya está en la ficha (sección y hora): no se repite */
+.rc-ficha .rc-cab { display: none; }
+/* Orden de lectura: hemiciclo, partidos, calculadora, últimas horas y participación */
+.rc-ficha .rc-izq { display: contents; }
+.rc-ficha .rc-hemi { order: 1; }
+.rc-ficha .rc-datos { order: 2; }
+.rc-ficha .rc-pacto { order: 3; }
+.rc-ficha .rc-extra { order: 4; }
+
+/* ---------- Flash: nada se sale de la tarjeta, en ningún móvil ----------
+   Los botones de la tarjeta van siempre en una fila: «Leer más» cede ancho (y recorta su texto)
+   antes que mandar el compartir a una segunda línea. */
+.carta .acciones { flex-wrap: nowrap; gap: 6px; }
+.carta .acciones .btn.lleno { flex: 0 1 auto; min-width: 0; overflow: hidden; }
+.carta .acciones .btn.lleno { white-space: nowrap; text-overflow: ellipsis; display: block; line-height: 42px; }
+.carta .acciones .btn.icono { flex: none; }
+@media (max-width: 360px) {
+  .carta .acciones .btn.icono { width: 40px; height: 40px; min-height: 40px; }
+  .carta .acciones .btn.lleno { line-height: 38px; min-height: 40px; padding-inline: 14px; }
+  .carta { padding: 16px; }
+}
+/* Cabecera de la tarjeta: la sección, «Nuevo» y la hora en una fila; si no cabe, se recorta la hora */
+.carta .cab .etq { flex-wrap: nowrap; min-width: 0; gap: 8px; }
+.carta .cab .etq .hora { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Ningún texto largo (enlaces, palabras sin espacio) puede empujar la tarjeta a lo ancho */
+.carta h2, .carta .puntos li, .carta .fuentes, .carta .porque { overflow-wrap: anywhere; hyphens: auto; }
+/* Último recurso de ajustarCartas: el titular encoge de 2 en 2 px (lo pone app.js en --h2) */
+.carta.encoge h2 { font-size: var(--h2); }
+
+/* Pie de Flash en pantallas bajas: app.js quita primero «Cómo trabajamos» y luego el lema */
+.pie-flash.sin-como .como, .pie-flash.sin-lema .pie-lema { display: none; }
+.pie-flash.compacto { gap: 14px; }
+.pie-flash.compacto .redes a { min-height: 38px; }
+/* Recuento en Flash (sección Política/29N): si no cabe, fuera la calculadora y luego filas */
+.rc-flash.sin-pacto .rc-pacto { display: none; }
+.pie-flash.compacto .redes { display: flex; flex-wrap: wrap; gap: 8px; }
+.pie-flash.compacto .pie-flash-secciones { gap: 0 14px; }
+.pie-flash.compacto .pie-flash-secciones button { min-height: 32px; font-size: 14.5px; }
+.pie-flash.compacto .pie-flash-base { gap: 8px; padding-top: 12px; }

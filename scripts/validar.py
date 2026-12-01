@@ -10,7 +10,7 @@ import sys
 from datetime import datetime
 
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-CATEGORIAS = {"elecciones", "espana", "mundo", "economia", "tecnologia", "clima", "cultura", "deportes"}
+CATEGORIAS = {"elecciones", "espana", "sociedad", "mundo", "ciencia", "economia", "tecnologia", "clima", "cultura", "deportes"}
 MOMENTOS = {"manana", "tarde", "noche"}
 OBLIGATORIOS = ["id", "categoria", "momento", "fecha", "titular", "entradilla", "puntos", "fuentes"]
 

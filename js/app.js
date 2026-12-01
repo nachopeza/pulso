@@ -11,11 +11,16 @@
 
   // Nombre visible de cada sección. La clave es la que va en "categoria" del JSON.
   // El orden de esta lista es el orden de los chips y del menú.
+  // La sección «elecciones» se llamó 29N hasta el domingo 6 de diciembre; desde el 7 es «Política»
+  // (pactos, investidura, Gobierno). El recuento del 29N se queda dentro de ella.
+  const POLITICA_DESDE = Date.parse('2026-12-07T00:00:00+01:00');
   const CATS = {
-    elecciones: '29N',
+    elecciones: Date.now() >= POLITICA_DESDE ? 'Política' : '29N',
     espana: 'España',
+    sociedad: 'Sociedad',
     mundo: 'Mundo',
     economia: 'Economía',
+    ciencia: 'Ciencia y salud',
     tecnologia: 'Tecnología',
     clima: 'Clima',
     cultura: 'Cultura',
@@ -107,13 +112,42 @@
     if (dias > 1) return { ...base, num: dias, txt: `días ${ci.antes}`, fuerte: `${dias} días`, resto: ci.antes };
     if (dias === 1) return { ...base, num: 1, txt: `día ${ci.antes}`, fuerte: '1 día', resto: ci.antes };
     if (dias === 0) return { ...base, num: 'Hoy', txt: ci.hoy || ci.titulo, fuerte: 'Hoy', resto: ci.hoy || ci.titulo };
-    return { ...base, num: ci.titulo, txt: ci.despues || ci.titulo, fuerte: ci.despues || ci.titulo, resto: '' };
+    // Pasada la fecha, la cita se retira: la cabecera vuelve al pulso de la web (ver vivoHTML)
+    return null;
   }
-  // Qué edición se está leyendo, según la hora de Madrid (sale a las 7:00, 14:00 y 21:00)
-  function edicionActual() {
-    const h = Number(new Date().toLocaleString('es-ES', { hour: 'numeric', hour12: false, timeZone: ZONA }));
-    return h >= 7 && h < 14 ? 'de la mañana' : h >= 14 && h < 21 ? 'de la tarde' : 'de la noche';
+  // Cuándo entró la última noticia (o la última actualización). Desde diciembre se publica
+  // poco a poco, cada 45 minutos, así que ya no hay «edición de la mañana/tarde/noche».
+  function ultimaNoticia() {
+    const n = recientes()[0];
+    return n ? (n.actualizada || n.fecha) : null;
   }
+  // «hace 12 min» si es reciente; si no, la hora («a las 10:45») o el día
+  function haceCorto(iso) {
+    const min = Math.round((Date.now() - Date.parse(iso)) / 60000);
+    if (Number.isNaN(min)) return '';
+    if (min < 1) return 'ahora';
+    if (min < 60) return `hace ${min} min`;
+    const h = hace(iso);
+    return /^\d/.test(h) ? `a las ${h}` : h;
+  }
+  // La pastilla de la cabecera cuando no hay cuenta atrás: el pulso de la web.
+  // El punto late; si ha entrado algo en la última media hora, late en amarillo más fuerte.
+  function vivoHTML() {
+    const t = ultimaNoticia();
+    if (!t) return '';
+    const fresca = Date.now() - Date.parse(t) < 30 * 60000;
+    return `<span class="vivo ${fresca ? 'fresca' : ''}" aria-hidden="true"></span><span class="cuenta-larga">Actualizado </span><strong>${esc(haceCorto(t))}</strong>`;
+  }
+  // Noticias nuevas desde tu última visita (como en Flipboard): llevan la marca «Nuevo».
+  // La visita anterior se guarda al salir de la página; en la primera visita no se marca nada.
+  const VISTO_ANTES = Number(leer('pulso-visto')) || 0;
+  const marcarVisita = () => escribir('pulso-visto', String(Date.now()));
+  if (!VISTO_ANTES) marcarVisita();
+  addEventListener('pagehide', marcarVisita);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) marcarVisita(); });
+  const abiertas = new Set();   // las que abres en esta visita dejan de ser «nuevas»
+  const esNueva = (n) => VISTO_ANTES > 0 && !abiertas.has(n.id) && Date.parse(n.actualizada || n.fecha) > VISTO_ANTES;
+  const nuevoHTML = (n) => (esNueva(n) ? '<span class="es-nuevo">Nuevo</span>' : '');
   // Fecha con jerarquía: "Jueves 26" fuerte, "de noviembre" suave
   function fechaHTML() {
     const ahora = new Date();
@@ -125,6 +159,7 @@
   // Iconos (SVG en línea: heredan el color del texto)
   const svg = (d, extra = '') => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ${extra}>${d}</svg>`;
   const ICONO_ABAJO = svg('<path d="M6 9l6 6 6-6"/>');
+  const ICONO_DERECHA = svg('<path d="M9 6l6 6-6 6"/>');
   const ICONO_X = svg('<path d="M6 6l12 12M18 6L6 18"/>');
   const ICONO_GUARDAR = svg('<path d="M6 3.5h12v17l-6-4.2-6 4.2z"/>');
   const ICONO_CUENTA = svg('<circle cx="12" cy="8.5" r="4"/><path d="M4.5 20.5c1.2-3.8 4.2-5.6 7.5-5.6s6.3 1.8 7.5 5.6"/>');
@@ -138,6 +173,7 @@
   const estado = {
     datos: null,
     sueltas: {}, // noticias antiguas abiertas desde un enlace compartido
+    primero: new Set(), // las que han llegado al actualizar: salen las primeras
     cat: 'todo',
     // Cada visita empieza en el modo de su dispositivo: Flash en el móvil, Lista en el ordenador.
     // Si el lector lo cambia, se respeta hasta que cierre la pestaña.
@@ -158,8 +194,10 @@
 
   // Todas las noticias en el orden que manda el servidor (él ya decide quién abre: la última hora,
   // tu orden a mano del panel o la destacada). Sin servidor (archivo local): la destacada y por fecha.
+  // Al actualizar (tirar hacia abajo o «Actualizar»), lo que acaba de llegar va primero.
   const ordenadas = () => [...(estado.datos?.noticias || [])].sort((a, b) =>
-    (a.orden ?? Infinity) - (b.orden ?? Infinity)
+    (estado.primero.has(b.id) ? 1 : 0) - (estado.primero.has(a.id) ? 1 : 0)
+    || (a.orden ?? Infinity) - (b.orden ?? Infinity)
     || (b.destacado ? 1 : 0) - (a.destacado ? 1 : 0)
     || new Date(b.fecha) - new Date(a.fecha));
   // Las de la sección elegida
@@ -200,6 +238,21 @@
       chips.querySelectorAll('.chip').forEach((b) => b.setAttribute('aria-pressed', b.dataset.filtro === estado.cat));
     }
     moverIndicador(animar);
+  }
+
+  // Debajo de la fecha: la cuenta atrás si hay una cita por delante; si no, mientras el recuento
+  // esté activo (se apaga en el panel), su resumen pequeño. Ese es su segundo plano: al tocarlo
+  // se abre la página de resultados con todos los datos (#resultados-29n).
+  function citaHTML() {
+    if (cuenta()) return cuentaHTML();
+    if (estado.datos?.recuento?.activo && estado.cat === 'todo') return miniRecuentoHTML();
+    return '';
+  }
+  // «3 noticias nuevas desde tu última visita»
+  function nuevasTxt() {
+    if (estado.cat !== 'todo') return '';
+    const k = (estado.datos?.noticias || []).filter(esNueva).length;
+    return k ? `<b>${k} ${k === 1 ? 'noticia nueva' : 'noticias nuevas'}</b> desde tu última visita` : '';
   }
 
   function cuentaHTML() {
@@ -269,7 +322,8 @@
   }
 
   // La palabra gigante perfilada (la "imagen" tipográfica de cada noticia)
-  const gigante = (c) => `<div class="gigante" aria-hidden="true">${CATS[c]}</div>`;
+  const GIGANTE = { ciencia: 'Ciencia' };   // nombres largos: en letra gigante, la versión corta
+  const gigante = (c) => `<div class="gigante" aria-hidden="true">${GIGANTE[c] || CATS[c]}</div>`;
 
   // Una tarjeta del modo Flash
   // seccion: en la primera tarjeta de una sección, su nombre en grande (así se nota que has cambiado)
@@ -281,7 +335,7 @@
       <article class="carta ${seccion ? 'primera-sec' : ''}" data-cat="${c}">
         ${seccion ? `<h1 class="sec-titulo">${esc(nombreSec)}<span>${total} ${total === 1 ? 'noticia' : 'noticias'}</span></h1>` : ''}
         <div class="cab">
-          <span class="etq"><b>${CATS[c]}</b><span class="hora">${cuando(n)}${n.ejemplo ? ', ejemplo' : ''}</span></span>
+          <span class="etq"><b>${CATS[c]}</b>${nuevoHTML(n)}<span class="hora">${cuando(n)}${n.ejemplo ? ', ejemplo' : ''}</span></span>
           <span class="cont">${i + 1} de ${total}</span>
         </div>
         ${imagenHTML(n, 'foto') || `<div class="hueco">${gigante(c)}</div>`}
@@ -293,7 +347,7 @@
         <div class="pie-carta">
           ${n.fuentes?.length ? `<p class="fuentes">Con información de ${fuentesHTML(n)}</p>` : ''}
           <div class="acciones">
-            <button type="button" class="btn lleno" data-abrir="${esc(n.id)}">${n.titulares?.length ? 'Cómo lo titulan' : 'Leer más'}</button>
+            <button type="button" class="btn lleno" data-abrir="${esc(n.id)}" data-corto="Leer más">${n.titulares?.length ? 'Cómo lo titulan' : 'Leer más'}</button>
             ${botonComentar(n, true)}
             ${botonGuardar(n, true)}
             ${botonCompartir(n, true)}
@@ -308,9 +362,9 @@
       <div class="carta portada">
         <div class="saludo">
           <h1>${esc(fechaLarga())}</h1>
-          <p>Lo importante de hoy, en corto y con fuentes.</p>
+          <p>${nuevasTxt() || 'Lo importante de hoy, en corto y con fuentes.'}</p>
         </div>
-        ${estado.datos?.recuento?.activo ? miniRecuentoHTML() : cuentaHTML()}
+        ${citaHTML()}
         ${momentosHTML()}
         <p class="pista">${ICONO_ABAJO}${lista.length ? `Desliza para ver ${lista.length} ${lista.length === 1 ? 'noticia' : 'noticias'}` : 'No hay noticias en esta sección'}</p>
       </div>
@@ -328,7 +382,7 @@
         <p class="hora">${esc(fechaLarga())}</p>
         <h2>Ya estás al día.</h2>
         <div style="display:grid;gap:14px;align-content:start">
-          <p class="resumen">Has repasado ${lista.length} ${lista.length === 1 ? 'noticia' : 'noticias'}. Actualizamos por la mañana, por la tarde y por la noche.</p>
+          <p class="resumen">Has repasado ${lista.length} ${lista.length === 1 ? 'noticia' : 'noticias'}. Seguimos la actualidad durante todo el día y añadimos noticias cada 45 minutos.</p>
           <p class="como">${COMO_TRABAJAMOS}</p>
         </div>
         <div class="acciones"><button type="button" class="btn" data-arriba>Volver al principio</button></div>
@@ -391,7 +445,7 @@
         ${fotoImg(n.imagen) || `<div class="marco">${gigante(c)}</div>`}
       </div>
       <div class="txt">
-        <span class="etq"><b>${CATS[c]}</b><span class="hora">${cuando(n)}</span></span>
+        <span class="etq"><b>${CATS[c]}</b>${nuevoHTML(n)}<span class="hora">${cuando(n)}</span></span>
         <h3><a href="/noticia/${esc(n.id)}">${esc(n.titular)}</a></h3>
         <p class="entr">${esc(n.entradilla)}</p>
         ${sumario}
@@ -407,7 +461,7 @@
     const mini = fotoImg(n.imagen) ? `<div class="item-foto" aria-hidden="true">${fotoImg({ ...n.imagen, alt: '' })}</div>` : '';
     return `<article class="item ${mini ? 'con-foto' : ''}" data-cat="${c}">
       ${mini}
-      <p class="item-meta">${conSeccion ? `<b>${CATS[c]}</b>` : ''}<time datetime="${esc(n.actualizada || n.fecha)}">${cuando(n)}</time></p>
+      <p class="item-meta">${conSeccion ? `<b>${CATS[c]}</b>` : ''}${nuevoHTML(n)}<time datetime="${esc(n.actualizada || n.fecha)}">${cuando(n)}</time></p>
       <h3><a href="/noticia/${esc(n.id)}">${esc(n.titular)}</a></h3>
       <p class="item-entr">${esc(n.entradilla)}</p>
     </article>`;
@@ -442,7 +496,7 @@
       anterior = h;
       return `<li data-cat="${c}" class="${misma ? 'misma-hora' : ''}">
         <time datetime="${esc(cuando)}"${misma ? ' aria-hidden="true"' : ''}>${misma ? '' : h}</time>
-        <a href="/noticia/${esc(n.id)}"><span class="mini">${CATS[c]}</span>${esc(n.titular)}</a>
+        <a href="/noticia/${esc(n.id)}"><span class="mini">${CATS[c]}${nuevoHTML(n)}</span>${esc(n.titular)}</a>
       </li>`;
     }).join('');
     return `<aside class="rio" aria-labelledby="rio-titulo">
@@ -633,7 +687,7 @@
   // En Flash: una tarjeta propia, fijada justo después de la de la fecha. En Lista: arriba de la portada.
   function recuentoHTML(enFlash) {
     const r = estado.datos?.recuento;
-    if (!r?.activo || !['todo', 'elecciones'].includes(estado.cat)) return '';
+    if (!r?.activo || estado.cat !== 'elecciones') return '';   // en la portada ya no: segundo plano
     return enFlash
       ? `<section class="slide" id="s-recuento" aria-label="29N en directo"><div class="carta recuento rc-flash" data-recuento>${recuentoInterior(r, true)}</div></section>`
       : `<section class="recuento" id="s-recuento" data-recuento aria-label="29N en directo">${recuentoInterior(r, false)}</section>`;
@@ -655,7 +709,7 @@
     return `<button type="button" class="rc-mini" data-ir-recuento>
         <span class="rc-mini-etq"><span class="vivo" aria-hidden="true"></span>${r.fase === 'final' ? 'Resultados 29N' : '29N en directo'}</span>
         ${cuerpo}
-        <span class="rc-mini-ver">${ICONO_ABAJO}Ver ${conResultados(r) ? 'el recuento' : 'participación y últimas horas'}</span>
+        <span class="rc-mini-ver">Ver todos los datos${ICONO_DERECHA}</span>
       </button>`;
   }
   // Datos nuevos: el hemiciclo cambia de color escaño a escaño (sin repintar); el resto se rehace
@@ -797,8 +851,8 @@
   const diaHTML = () => `<section class="dia">
       <div class="dia-izq">
         <h1>${esc(fechaLarga())}</h1>
-        <p class="lema">Lo importante de hoy, en corto y con fuentes. <span>Edición ${edicionActual()}</span></p>
-        ${estado.datos?.recuento?.activo && estado.cat === 'todo' ? miniRecuentoHTML() : cuentaHTML()}
+        <p class="lema">${nuevasTxt() || 'Lo importante de hoy, en corto y con fuentes.'}${ultimaNoticia() ? ` <span>Actualizado ${esc(haceCorto(ultimaNoticia()))}</span>` : ''}</p>
+        ${citaHTML()}
       </div>
       <div>${momentosHTML()}</div>
     </section>`;
@@ -1020,10 +1074,19 @@
   function pintarCabecera() {
     const c = cuenta();
     const pastilla = $('#cuenta');
-    pastilla.hidden = !c;
+    const vivo = !c && vivoHTML();
+    pastilla.hidden = !c && !vivo;
+    pastilla.classList.toggle('cuenta-vivo', !!vivo);
     if (c) {
       pastilla.innerHTML = `<strong>${esc(c.fuerte)}</strong>${c.resto ? ` <span>${esc(c.resto)}</span>` : ''}`;
       if (c.seccion) pastilla.dataset.filtro = c.seccion; else delete pastilla.dataset.filtro;
+      pastilla.removeAttribute('aria-label');
+    } else if (vivo) {
+      // Tocarla lleva a la portada y busca noticias nuevas
+      pastilla.innerHTML = vivo;
+      delete pastilla.dataset.filtro;
+      pastilla.dataset.alDia = '';
+      pastilla.setAttribute('aria-label', `Última noticia ${haceCorto(ultimaNoticia())}. Buscar novedades`);
     }
     $('#top-fecha').innerHTML = fechaHTML();
     $('#btn-flash').setAttribute('aria-pressed', estado.modo === 'flash');
@@ -1103,7 +1166,14 @@
   function ajustarCartas() {
     const noCabe = (c) => c.scrollHeight > c.clientHeight + 1;
     main.querySelectorAll('.carta[data-cat]').forEach((c) => {
-      c.classList.remove(...PASOS, 'sin-foto');
+      c.classList.remove(...PASOS, 'sin-foto', 'encoge');
+      c.style.removeProperty('--h2');
+      // «Cómo lo titulan» no cabe entero en los móviles estrechos: entonces dice «Leer más»
+      const leer = c.querySelector('.btn.lleno[data-corto]');
+      if (leer) {
+        leer.textContent = leer.dataset.largo || (leer.dataset.largo = leer.textContent);
+        if (leer.scrollWidth > leer.clientWidth + 1) leer.textContent = leer.dataset.corto;
+      }
       for (const paso of (c.querySelector('.foto img') ? PASOS_FOTO : PASOS)) {
         if (!noCabe(c)) break;
         c.classList.add(paso);
@@ -1111,6 +1181,29 @@
       // Si la foto se queda en una tira estrecha (móviles muy bajos), mejor no mostrarla
       const foto = c.querySelector('.foto');
       c.classList.toggle('sin-foto', !!foto && foto.clientHeight < 72);
+      // Último recurso (titulares muy largos en móviles pequeños): el titular encoge hasta caber
+      const h2 = c.querySelector('h2');
+      if (h2 && noCabe(c)) {
+        let tam = parseFloat(getComputedStyle(h2).fontSize);
+        c.classList.add('encoge');
+        while (noCabe(c) && tam > 18) { tam -= 2; c.style.setProperty('--h2', `${tam}px`); }
+      }
+    });
+    // Pie (última tarjeta): fuera «Cómo trabajamos», luego el lema y luego aire, hasta caber
+    main.querySelectorAll('.carta.pie-flash').forEach((p) => {
+      const pasos = ['sin-como', 'compacto', 'sin-lema'];
+      p.classList.remove(...pasos);
+      for (const paso of pasos) { if (!noCabe(p)) break; p.classList.add(paso); }
+    });
+    // Recuento en Flash: sin calculadora y, si aún no cabe, menos partidos (los pequeños, al final)
+    main.querySelectorAll('.carta.rc-flash').forEach((c) => {
+      c.classList.remove('sin-pacto');
+      const filas = [...c.querySelectorAll('.rc-filas li')];
+      filas.forEach((li) => { li.hidden = false; });
+      const datos = c.querySelector('.rc-datos');
+      const sobra = () => noCabe(c) || (datos && noCabe(datos));
+      if (sobra()) c.classList.add('sin-pacto');
+      for (let i = filas.length - 1; i >= 3 && sobra(); i--) filas[i].hidden = true;
     });
     // Portada: el resumen del momento quita puntos (del último al primero) hasta caber en su hueco,
     // para que nunca se monte sobre «Desliza para ver…»
@@ -1348,8 +1441,36 @@
 
   // Las fichas usan el "hash" de la dirección: pulso.es/#recta-final-29n abre esa noticia.
   // Así cualquier enlace compartido lleva directo a la noticia.
+  // La página de resultados del 29N: se abre en la ficha, como una noticia, con todo el recuento
+  // (hemiciclo, partidos frente a 2023, calculadora, participación y últimas horas).
+  const RESULTADOS = 'resultados-29n';
+  function resultadosHTML(r) {
+    const hora = r.hora ? `Datos de las ${esc(r.hora)}` : '';
+    const relacionadas = recientes().filter((x) => cat(x) === 'elecciones').slice(0, 4).map((x) => itemHTML(x, false)).join('');
+    return `<div class="f-tapa" data-cat="elecciones">
+        <span class="etq"><b>${CATS.elecciones}</b><span class="hora">${hora}</span></span>
+        <button type="button" class="cerrar" data-cerrar aria-label="Cerrar">${ICONO_X}</button>
+      </div>
+      <div class="f-txt">
+        <h2 id="ficha-titulo">${r.fase === 'final' ? 'Resultados de las elecciones generales del 29N' : 'Recuento de las elecciones generales del 29N'}</h2>
+        <p class="entradilla">Escaños de cada partido en el Congreso, cambio desde 2023, participación y una calculadora para ver quién suma la mayoría absoluta (176).</p>
+        <section class="recuento rc-ficha" data-recuento aria-label="Datos del 29N">${recuentoInterior(r, false)}</section>
+        ${relacionadas ? `<h3>Más de ${CATS.elecciones}</h3><div class="items">${relacionadas}</div>` : ''}
+      </div>`;
+  }
+
   function abrirDesdeHash() {
     const id = decodeURIComponent(location.hash.slice(1));
+    if (id === RESULTADOS && estado.datos?.recuento?.activo) {
+      if (menu.open) menu.close();
+      ficha.classList.remove('saliendo');
+      fichaCuerpo.innerHTML = resultadosHTML(estado.datos.recuento);
+      marcarPacto();
+      if (!ficha.open) { ficha.showModal(); ficha.classList.toggle('sin-anillo', !conTeclado); ficha.querySelector('.cerrar').focus({ focusVisible: conTeclado }); }
+      ficha.scrollTop = 0;
+      medir('lectura', RESULTADOS);
+      return;
+    }
     const n = id && buscar(id);
     if (!n) {
       cerrarFicha();
@@ -1366,6 +1487,7 @@
     }
     if (menu.open) menu.close();
     contarLectura(n.id);
+    abiertas.add(n.id);
     medir('lectura', n.id);
     ficha.classList.remove('saliendo');
     fichaCuerpo.innerHTML = fichaHTML(n);
@@ -1566,7 +1688,7 @@
     }
 
     if ('irRecuento' in d) {
-      document.getElementById('s-recuento')?.scrollIntoView({ behavior: suave });
+      abrir(RESULTADOS);
     } else if ('pacto' in d) {
       if (estado.pacto.has(d.pacto)) estado.pacto.delete(d.pacto); else estado.pacto.add(d.pacto);
       marcarPacto();
@@ -1638,6 +1760,10 @@
       cerrarFicha();
     } else if ('arriba' in d) {
       main.scrollTo({ top: 0, behavior: suave });
+    } else if ('alDia' in d) {
+      if (estado.cat !== 'todo') { estado.cat = 'todo'; cambiar(pintar); } else main.scrollTo({ top: 0, behavior: suave });
+      ultimaComprobacion = Date.now();
+      comprobarNovedades(true);
     } else if ('actualizar' in d) {
       aviso.classList.remove('ver');
       cargar().then(() => { if (estado.datos?.ultimaHora && estado.cat === 'todo') main.scrollTo({ top: 0, behavior: suave }); });
@@ -1686,7 +1812,10 @@
   async function cargar() {
     try {
       const primera = !estado.datos;
+      const antes = new Set((estado.datos?.noticias || []).map((n) => n.id + (n.actualizada || '')));
       estado.datos = await pedirNoticias();
+      // Lo que no estaba (o se ha actualizado) desde la última carga sale el primero
+      if (!primera) estado.primero = new Set(estado.datos.noticias.filter((n) => !antes.has(n.id + (n.actualizada || ''))).map((n) => n.id));
       pintar();
       // Primera carga: la página entra en una secuencia escalonada (una sola vez)
       if (primera && !pocoMovimiento) {
@@ -1714,7 +1843,7 @@
   // Cada 5 minutos comprueba si el agente ha subido noticias nuevas.
   // No repinta solo (perderías por dónde ibas): te avisa y tú decides.
   // Excepción: la «Última hora» sí se cambia sola (resultados que van llegando), sin mover la página.
-  async function comprobarNovedades() {
+  async function comprobarNovedades(manual = false) {
     if (document.hidden || !estado.datos) return;
     try {
       const nuevo = await pedirNoticias();
@@ -1745,14 +1874,23 @@
           return;
         }
       }
-      if (cambiaResto) avisar('Hay noticias nuevas', 'Actualizar');
-      else estado.datos.actualizado = nuevo.actualizado;
+      if (cambiaResto) {
+        const ya = new Set(estado.datos.noticias.map((n) => n.id));
+        const k = nuevo.noticias.filter((n) => !ya.has(n.id)).length;
+        avisar(k ? `${k} ${k === 1 ? 'noticia nueva' : 'noticias nuevas'}` : 'Hay noticias actualizadas', 'Ver');
+      } else {
+        estado.datos.actualizado = nuevo.actualizado;
+        if (manual) avisar('Ya estás al día');
+      }
     } catch (e) { /* sin conexión: ya lo intentaremos luego */ }
   }
   // Con una última hora activa se mira cada 2 minutos; si no, cada 5.
   // (Más a menudo gastaría mucho del límite diario de peticiones de Cloudflare en una noche con mucha gente.)
   let ultimaComprobacion = Date.now();
   setInterval(() => {
+    // «Actualizado hace 12 min» de la cabecera: se pone al día cada minuto
+    const p = $('#cuenta');
+    if (p?.classList.contains('cuenta-vivo') && !cuenta()) p.innerHTML = vivoHTML();
     const cada = estado.datos?.ultimaHora || estado.datos?.recuento?.activo ? 2 * 60 * 1000 : CADA_CUANTO;
     if (Date.now() - ultimaComprobacion < cada - 1000) return;
     ultimaComprobacion = Date.now();

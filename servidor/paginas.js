@@ -3,8 +3,11 @@
 // Usan el mismo estilo que las páginas legales (css/legal.css).
 
 export const ADSENSE = 'ca-pub-1521987978164089';
+// «elecciones» se llama 29N hasta el 6 de diciembre de 2026 y «Política» desde el 7
+const POLITICA_DESDE = Date.parse('2026-12-07T00:00:00+01:00');
 export const CATS = {
-  elecciones: '29N', espana: 'España', mundo: 'Mundo', economia: 'Economía',
+  get elecciones() { return Date.now() >= POLITICA_DESDE ? 'Política' : '29N'; },
+  espana: 'España', sociedad: 'Sociedad', mundo: 'Mundo', economia: 'Economía', ciencia: 'Ciencia y salud',
   tecnologia: 'Tecnología', clima: 'Clima', cultura: 'Cultura', deportes: 'Deportes'
 };
 

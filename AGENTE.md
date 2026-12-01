@@ -6,17 +6,29 @@ El agente **ya no publica**: prepara **borradores** y los entrega al panel de re
 
 El agente **no toca el repositorio**: ni código, ni `data/noticias.json`, ni commits. Solo escribe un archivo `edicion.json` en su carpeta de trabajo y lo envía con `scripts/enviar.py`.
 
-## Cuándo: tres ediciones al día
+## Cuándo: la edición de la mañana y una ronda cada 45 minutos
 
-| Se lanza (Madrid) | `tipo` | Sale sola a las | Qué es |
+pulso es como un Flipboard propio: el lector entra a cualquier hora y tiene que enterarse de **todo** lo importante, sin esperar a la tarde. Por eso, desde el 1 de diciembre de 2026:
+
+| Se lanza (Madrid) | `tipo` | Sale | Qué es |
 | --- | --- | --- | --- |
-| 6:30 | `manana` | 7:00 | La edición completa: 12 noticias, 8 propuestas. |
-| 13:30 | `tarde` | 14:00 | Actualización: 2 a 4 noticias nuevas o actualizadas y los momentos de la tarde. |
-| 20:30 | `noche` | 21:00 | Actualización: lo mismo para la noche. |
+| 6:30 | `manana` | sola a las 7:00 (el equipo recibe un email y puede revisarla antes) | La edición grande: **16 noticias, 12 propuestas**, repartidas por todas las secciones. |
+| Cada 45 minutos, de 7:15 a 23:45 | `ronda` | **al momento** de entregarla | Lo nuevo o lo que ha cambiado desde la última vez: **de 1 a 3 noticias** (6 como mucho). |
 
-Mira la hora con `TZ=Europe/Madrid date` y elige el `tipo`: antes de las 11:00 es `manana`, entre las 11:00 y las 18:00 es `tarde`, y a partir de las 18:00 es `noche`. El tipo `especial` (sale como pronto a las 23:30) solo se usa si el encargo lo pide expresamente, como la noche electoral. Si se lanza tarde, la edición sale sola 30 minutos después de entregarla.
+Mira la hora con `TZ=Europe/Madrid date`: antes de las 7:00 es `manana`; a partir de las 7:00, `ronda`. El tipo `especial` solo se usa si el encargo lo pide expresamente (una noche electoral).
 
-Así la portada nunca se queda con todo «de esta mañana»: lo que pasa a lo largo del día entra en la siguiente edición.
+**En cada ronda:**
+
+- **Primero mira qué hay publicado** (`curl -s https://pulso.com.es/api/noticias`) y no repitas nada.
+- **Si no ha pasado nada que merezca contarse, no envíes nada** y termina diciendo «Ronda sin novedades». Es mejor no publicar que rellenar.
+- Las rondas **se publican sin que nadie las revise**: cada dato, con su fuente, y en caso de duda no se publica.
+- **Varía las secciones a lo largo del día**: no todo es política. Repasa Sociedad, Ciencia y salud, Mundo, Economía, Tecnología, Clima, Cultura y Deportes (resultados de partidos, estrenos, datos del INE, avisos de AEMET…).
+- Si una noticia publicada ha cambiado (un resultado, una cifra), noticia **nueva** con `"sustituye"` (ver paso 5).
+- Si es algo de primera magnitud, además de la noticia, lanza la **Última hora** (ver más abajo).
+- `momentos`: solo en la primera ronda después de las 13:30 (manda `tarde`) y en la primera después de las 20:00 (manda `noche`).
+- No marques `destacado` salvo que sea más importante que la destacada de la mañana.
+
+Así la portada nunca se queda con todo «de esta mañana»: lo que pasa a lo largo del día entra a los pocos minutos.
 
 ## Paso a paso
 
@@ -26,14 +38,14 @@ Así la portada nunca se queda con todo «de esta mañana»: lo que pasa a lo la
    - Medios de distinta línea editorial (por ejemplo: El País, El Mundo, elDiario.es, El Español, ABC, La Vanguardia, Público, 20minutos, RTVE).
    - Fuentes oficiales: BOE, ministerios, AEMET, INE, UEFA, organismos europeos.
 3. **Prepara las noticias**:
-   - **Mañana:** 12 repartidas por secciones. Marca con `"propuesta": true` las **8** que recomiendas publicar. Las otras 4 llevan `"propuesta": false` y son alternativas para que el equipo elija.
-   - **Tarde y noche:** solo lo que haya **cambiado o sido noticia desde la última edición**, de 2 a 4 noticias, todas propuestas. Si no ha pasado nada relevante, manda 1 noticia útil y no rellenes.
+   - **Mañana:** 16 repartidas por **todas** las secciones que tengan algo (mínimo 7 secciones distintas). Marca con `"propuesta": true` las **12** que recomiendas publicar. Las otras 4 llevan `"propuesta": false` y son alternativas para que el equipo elija.
+   - **Ronda:** solo lo que haya **cambiado o sido noticia desde la última vez**, de 1 a 3 noticias, todas propuestas. Si no hay nada, no envíes (ver arriba).
    - A cada una ponle una **importancia** del 1 al 5 (ver abajo): decide el orden de la portada.
    - Comprueba cada dato en al menos una fuente fiable. Si dos fuentes no coinciden, cuenta solo lo que coincide o dilo.
 4. **Escribe cada noticia** con las reglas de abajo.
 5. **Si algo publicado ha cambiado**, por ejemplo un partido que era previa y ya tiene resultado, escribe una noticia **nueva con otro `id`** (por ejemplo `real-madrid-psv-resultado`) y pon el `id` antiguo en `"sustituye"`. La nueva sale con la etiqueta «actualizada», sube en portada y la vieja se retira a la vez. Pon en `retirar` las noticias que ya no tengan sentido en portada. Las de más de 48 horas salen solas, salvo las guías fijadas. Retirar solo las saca de la portada: siguen en la hemeroteca (/hemeroteca) y en su enlace (/noticia/<id>), y la vieja enlaza a la actualizada.
-6. **Marca una sola noticia con `"destacado": true`**: la más importante del día, y tiene que ser una de las propuestas. En tarde y noche, solo si hay algo más importante que la destacada de la mañana.
-7. **Escribe `momentos`** con 3 puntos cada uno. Cada punto apunta a un `id` de esta edición o de las que ya están publicadas. Por la mañana, los tres (mañana, tarde y noche); en la edición de la tarde, solo `tarde` (y `noche` si quieres); en la de la noche, solo `noche`. Los que no mandes se quedan como estaban.
+6. **Marca una sola noticia con `"destacado": true`**: la más importante del día, y tiene que ser una de las propuestas. En las rondas, solo si hay algo más importante que la destacada de la mañana.
+7. **Escribe `momentos`** con 3 puntos cada uno. Cada punto apunta a un `id` de esta edición o de las que ya están publicadas. Por la mañana, los tres (mañana, tarde y noche); en las rondas, solo como se explica arriba (`tarde` en la primera después de las 13:30 y `noche` en la primera después de las 20:00). Los que no mandes se quedan como estaban.
 8. **Guarda todo en `edicion.json`** con este formato:
 
    ```json
@@ -68,7 +80,7 @@ Así la portada nunca se queda con todo «de esta mañana»: lo que pasa a lo la
 | `propuesta` | `true` si recomiendas publicarla, `false` si es alternativa. |
 | `importancia` | Del 1 al 5. **5:** lo más importante del día (1 o 2 como mucho). **4:** muy relevante. **3:** normal, la mayoría. **2:** menor. **1:** relleno. La portada se ordena con este número y la edad: cada 8 horas una noticia «pesa» la mitad. |
 | `sustituye` | Opcional. `id` de una noticia publicada que esta actualiza. La vieja se retira cuando sale la nueva. |
-| `categoria` | `elecciones`, `espana`, `mundo`, `economia`, `tecnologia`, `clima`, `cultura` o `deportes`. |
+| `categoria` | `elecciones` (en la web, «29N»; desde el 7 de diciembre, «Política»: pactos, investidura, Gobierno, partidos), `espana` (lo que pasa en España y no es política de partidos), `sociedad` (educación, vivienda, igualdad, sucesos, consumo, lo que toca el día a día), `mundo`, `economia` (macro, empresas, mercados), `ciencia` (ciencia y salud: investigación, medicina, espacio, sanidad), `tecnologia`, `clima`, `cultura` o `deportes`. |
 | `momento` | `manana`, `tarde` o `noche`: cuándo le interesa más al lector. |
 | `titular` | Propio, claro, máximo unos 90 caracteres (el panel no acepta más de 110). Nunca copiado de otro medio. |
 | `entradilla` | Una o dos frases con lo esencial. |

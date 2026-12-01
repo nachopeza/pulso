@@ -112,13 +112,16 @@ test('una noticia avisada a mano no la vuelve a avisar el reloj, y al revés', a
   const { onRequestPost } = await import('../functions/api/admin/avisos.js');
   const editor = { usuario: { rol: 'editor', email: 'e@x' } };
   const pedir = (id) => new Request('https://pulso.com.es/api/admin/avisos', { method: 'POST', body: JSON.stringify({ noticia: id }) });
+  // Mediodía de ayer: ya publicado y fuera del silencio nocturno, sea la hora que sea al pasar el test
+  const ayer = new Date(Date.now() - 86400000).toLocaleDateString('sv-SE', { timeZone: 'Europe/Madrid' });
+  const mediodia = horaMadrid(ayer, '12:00');
   // A mano primero; luego el reloj la ve salir
-  noticia('mano', { importancia: 5, publicar: Date.now() - 60 * 1000 });
+  noticia('mano', { importancia: 5, publicar: mediodia - 60 * 1000 });
   await onRequestPost({ request: pedir('mano'), env, data: editor });
-  await vueltaAvisos(env, Date.now());
+  await vueltaAvisos(env, mediodia);
   // El reloj primero; luego alguien pulsa «Enviar aviso»
-  noticia('auto', { importancia: 5, publicar: Date.now() - 60 * 1000 });
-  await avisarNoticias(env, [{ id: 'auto', importancia: 5, titular: 'A', entradilla: '' }], Date.now());
+  noticia('auto', { importancia: 5, publicar: mediodia - 60 * 1000 });
+  await avisarNoticias(env, [{ id: 'auto', importancia: 5, titular: 'A', entradilla: '' }], mediodia);
   const r = await (await onRequestPost({ request: pedir('auto'), env, data: editor })).json();
   assert.equal(r.motivo, 'ya avisado');
   assert.deepEqual(claves().map((c) => c.clave).sort(), ['manual:mano', 'noticia:auto']);

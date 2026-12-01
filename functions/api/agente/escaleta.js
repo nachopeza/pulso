@@ -10,7 +10,7 @@
 // }
 // Si se reenvía la misma tanda, se sustituyen las piezas que nadie ha tocado todavía.
 import {
-  json, fallo, leerJSON, igualesSeguro, enviarEmail, diaMadrid, limpiarPieza, REDES, EDICIONES
+  json, fallo, leerJSON, igualesSeguro, enviarEmail, diaMadrid, isoMadrid, limpiarPieza, REDES, EDICIONES
 } from '../../../servidor/comun.js';
 
 const textoLibre = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
@@ -41,6 +41,9 @@ export async function onRequestPost({ request, env }) {
   }
   if (errores.length) return json({ error: 'La escaleta tiene errores', errores }, 400);
 
+  // Si nadie dice nada, se aprueba sola 10 minutos después (lo hace el reloj, que pasa cada 5)
+  const autoEn = ahora + 10 * 60 * 1000;
+
   // 2. Guardar: la parte de texto de esta tanda y sus piezas
   const previa = await env.DB.prepare('SELECT datos FROM escaletas WHERE dia = ?').bind(dia).first();
   const datos = previa ? JSON.parse(previa.datos) : {};
@@ -59,22 +62,23 @@ export async function onRequestPost({ request, env }) {
     ).bind(dia, JSON.stringify(datos), ahora),
     env.DB.prepare("DELETE FROM piezas WHERE dia = ? AND tanda = ? AND estado = 'revisar' AND autor = 'agente'").bind(dia, tanda),
     ...piezas.map((p) => env.DB.prepare(
-      `INSERT INTO piezas (dia, tanda, hora, red, serie, noticia, texto, visual, alt, autor, creada, actualizada)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'agente', ?, ?)`
-    ).bind(dia, tanda, p.hora, p.red, p.serie, p.noticia, p.texto, p.visual, p.alt, ahora, ahora))
+      `INSERT INTO piezas (dia, tanda, hora, red, serie, noticia, texto, visual, alt, autor, creada, actualizada, auto_en)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'agente', ?, ?, ?)`
+    ).bind(dia, tanda, p.hora, p.red, p.serie, p.noticia, p.texto, p.visual, p.alt, ahora, ahora, autoEn))
   ]);
 
   // 3. Aviso por email
   const { results: equipo } = await env.DB.prepare("SELECT email FROM usuarios WHERE activo = 1 AND rol IN ('admin', 'editor')").all();
   const orden = [...piezas].sort((a, b) => a.hora.localeCompare(b.hora));
+  const horaTxt = isoMadrid(autoEn).slice(11, 16);
   const emailOk = equipo.length ? await enviarEmail(env, {
     para: equipo.map((u) => u.email),
-    asunto: `Escaleta de redes ${EDICIONES[tanda].nombre}: ${piezas.length} piezas por revisar`,
+    asunto: `Escaleta de redes ${EDICIONES[tanda].nombre}: ${piezas.length} piezas, salen solas a las ${horaTxt}`,
     boton: { texto: 'Revisar las piezas', url: `${env.SITIO}/admin/#/redes` },
     texto: [
       'Hola:',
-      `El community manager ha preparado ${piezas.length} piezas para redes. No sale nada sin tu aprobación.`,
-      `Revísalas y pulsa «Confirmar escaleta»: Bluesky saldrá solo, cada pieza a su hora. Las de X las compartes tú desde el panel con su imagen. ${env.SITIO}/admin/#/redes`,
+      `El community manager ha preparado ${piezas.length} piezas para redes. Si no dices nada, se aprueban solas a las ${horaTxt} y cada una sale a su hora.`,
+      `Para revisarlas con calma, entra y pulsa «Parar». Si te parecen bien, «Aceptar» y salen ya programadas. ${env.SITIO}/admin/#/redes`,
       datos[tanda].resumen,
       datos[tanda].alertas.length ? `ALERTAS:\n${datos[tanda].alertas.map((a) => `- ${a}`).join('\n')}` : '',
       ...orden.map((p) => `${p.hora || '--:--'} · ${REDES[p.red]}${p.serie ? ` · ${p.serie}` : ''}\n${p.texto}`),
@@ -82,5 +86,5 @@ export async function onRequestPost({ request, env }) {
     ].filter(Boolean).join('\n\n')
   }) : false;
 
-  return json({ ok: true, dia, tanda, piezas: piezas.length, email: emailOk });
+  return json({ ok: true, dia, tanda, piezas: piezas.length, autoEn, email: emailOk });
 }

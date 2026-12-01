@@ -4,7 +4,7 @@
 //
 // Cómo funciona:
 // - Cada pocos minutos alguien llama a publicarPendientes() (el workflow de GitHub "Redes"
-//   o el botón «Confirmar escaleta» del panel).
+//   o «Aceptar ya» en el panel, o sola a los 10 minutos).
 // - Busca piezas de Bluesky en estado "aprobada" cuya hora (de Madrid) ya ha llegado.
 // - Si la hora pasó hace más de MARGEN, no la publica: ya no es actualidad y la decide una persona.
 // - Antes de publicar, "reserva" la pieza pasándola a "publicada" de forma atómica:

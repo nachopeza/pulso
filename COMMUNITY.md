@@ -121,7 +121,7 @@ La sobriedad no funciona en TikTok. Los vídeos de pulso tienen que entrar por l
 
 **Cómo sale lo aprobado** (desde el 26 de noviembre):
 
-- Nacho revisa la escaleta en el panel y pulsa **«Confirmar escaleta»**: se aprueban de una vez las piezas que no haya cambiado ni descartado.
+- La escaleta se aprueba sola 10 minutos después de llegar. En el panel, Nacho puede pulsar **«Aceptar ya»** o **«Parar, la reviso»**; las piezas que edite, cambie o descarte quedan fuera del automático.
 - **Bluesky y X salen solos por Buffer** (desde el 1 de diciembre), cada pieza a su hora: al aprobarla, el panel la programa en Buffer. Por eso la **hora de cada pieza importa**: es la hora real de publicación. Si una pieza se aprueba más de 2 horas después de su hora, ya no sale sola.
 - El enlace a la noticia pone la tarjeta con su foto en las dos redes: **no hace falta imagen aparte**. Las piezas de X y Bluesky van **sin hilo** (un solo post cada una).
 - **TikTok también sale solo por Buffer** (desde el 1 de diciembre), pero necesita su **vídeo**: Nacho lo sube en la propia pieza del panel («Subir vídeo», MP4 vertical 9:16, hasta 95 MB). Aprobada y con vídeo, sale sola a su hora; sin vídeo se queda esperando y el panel lo avisa.

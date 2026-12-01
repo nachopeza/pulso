@@ -232,9 +232,18 @@ export async function programarPendientes(env, ahora = Date.now()) {
   return { programadas, fallidas };
 }
 
+// La escaleta se aprueba sola: las piezas «por revisar» cuyo plazo (auto_en, 10 min tras llegar) ya pasó.
+// Las paradas, editadas, con cambio pedido o descartadas no tienen plazo o no están «por revisar».
+export async function aprobarVencidas(env, ahora = Date.now()) {
+  const r = await env.DB.prepare(
+    "UPDATE piezas SET estado = 'aprobada', auto_en = NULL, actualizada = ? WHERE estado = 'revisar' AND auto_en IS NOT NULL AND auto_en <= ?"
+  ).bind(ahora, ahora).run();
+  return r.meta?.changes || 0;
+}
+
 // Todo lo de redes al día: Buffer (programar y comprobar) y, si Bluesky no va por Buffer, Bluesky directo
 export async function redesAlDia(env, ahora = Date.now()) {
-  const res = { buffer: null, bluesky: null };
+  const res = { aprobadas: await aprobarVencidas(env, ahora), buffer: null, bluesky: null };
   let porBuffer = [];
   if (env.BUFFER_KEY) {
     try {

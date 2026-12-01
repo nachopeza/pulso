@@ -1576,7 +1576,10 @@ main.arrastrando { will-change: transform, opacity; }
 .carta .cab .etq { flex-wrap: nowrap; min-width: 0; gap: 8px; }
 .carta .cab .etq .hora { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* Ningún texto largo (enlaces, palabras sin espacio) puede empujar la tarjeta a lo ancho */
-.carta h2, .carta .puntos li, .carta .fuentes, .carta .porque { overflow-wrap: anywhere; hyphens: auto; }
+.carta .puntos li, .carta .fuentes, .carta .porque { overflow-wrap: anywhere; hyphens: auto; }
+/* Los titulares NUNCA se parten a mitad de palabra ni llevan guiones: si una palabra no cabe,
+   el titular encoge (ajustarCartas en app.js) */
+.carta h2, .item h3, .tarjeta h3, .f-txt h2, .uh-titular, .publi-tit, h1 { hyphens: manual; overflow-wrap: normal; word-break: normal; }
 /* Último recurso de ajustarCartas: el titular encoge de 2 en 2 px (lo pone app.js en --h2) */
 .carta.encoge h2 { font-size: var(--h2); }
 

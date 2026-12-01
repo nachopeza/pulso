@@ -2,12 +2,14 @@
 // POST /api/admin/redes { dia, hora, red, texto, … } → añadir una pieza escrita a mano
 import { json, fallo, leerJSON, diaMadrid, limpiarPieza } from '../../../../servidor/comun.js';
 import { momentoPieza } from '../../../../servidor/bluesky.js';
-import { comprobar, redesAutomaticas } from '../../../../servidor/buffer.js';
+import { comprobar, redesAutomaticas, aprobarVencidas } from '../../../../servidor/buffer.js';
 import { videosDe } from '../../../../servidor/videos.js';
 
 export async function onRequestGet({ request, env }) {
   const pedido = new URL(request.url).searchParams.get('dia');
   const dia = /^\d{4}-\d{2}-\d{2}$/.test(pedido || '') ? pedido : diaMadrid(Date.now());
+  // Lo que ya pasó su plazo de 10 minutos se aprueba antes de enseñarlo (el reloj lo manda a Buffer)
+  await aprobarVencidas(env);
   // Antes de enseñar nada, se pregunta a Buffer por lo que ya tenía que haber salido
   if (env.BUFFER_KEY) { try { await comprobar(env); } catch (e) { /* se verá en la próxima */ } }
   const { todas: automaticas, buffer: porBuffer } = await redesAutomaticas(env);

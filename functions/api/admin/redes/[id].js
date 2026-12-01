@@ -29,7 +29,8 @@ export async function onRequestPut({ request, env, params, data }) {
     sets.push(['enlace', e.slice(0, 500)]);
   }
   if (!sets.length) return fallo('No hay nada que guardar.');
-  sets.push(['actualizada', Date.now()]);
+  // Quien la toca la está revisando: ya no se aprueba sola
+  sets.push(['actualizada', Date.now()], ['auto_en', null]);
   const cambiaTexto = sets.some(([k, v]) => (k === 'texto' || k === 'hora') && v !== f[k]);
   const sale = 'estado' in c && f.estado === 'aprobada' && c.estado !== 'aprobada';
   // Si estaba programada en Buffer y cambia el texto o la hora, o deja de estar aprobada, se anula allí

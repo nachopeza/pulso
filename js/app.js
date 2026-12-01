@@ -1183,11 +1183,13 @@
       const foto = c.querySelector('.foto');
       c.classList.toggle('sin-foto', !!foto && foto.clientHeight < 72);
       // Último recurso (titulares muy largos en móviles pequeños): el titular encoge hasta caber
+      // También si una palabra del titular no cabe a lo ancho: nunca se parte, encoge
       const h2 = c.querySelector('h2');
-      if (h2 && noCabe(c)) {
+      const sobra = () => noCabe(c) || (h2 && h2.scrollWidth > h2.clientWidth + 1);
+      if (h2 && sobra()) {
         let tam = parseFloat(getComputedStyle(h2).fontSize);
         c.classList.add('encoge');
-        while (noCabe(c) && tam > 18) { tam -= 2; c.style.setProperty('--h2', `${tam}px`); }
+        while (sobra() && tam > 18) { tam -= 2; c.style.setProperty('--h2', `${tam}px`); }
       }
     });
     // Pie (última tarjeta): fuera «Cómo trabajamos», luego el lema y luego aire, hasta caber

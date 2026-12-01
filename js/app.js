@@ -994,6 +994,7 @@
           <li><button type="button" data-filtro="guardadas" aria-pressed="${estado.cat === 'guardadas'}"><i aria-hidden="true"></i>Guardadas</button></li>
         </ul>
       </nav>
+      ${avisosHTML()}
       <section class="menu-bloque lectura" id="lectura" aria-labelledby="lectura-titulo">
         <h2 class="menu-tit" id="lectura-titulo">Lectura</h2>
         <div class="pref">
@@ -2502,6 +2503,118 @@
       }
     } catch (e) { /* sin servidor (archivo local): la web funciona sin cuentas */ }
   }
+
+  // ---------- Avisos en el móvil (push) ----------
+  // Solo para lo importante: se activan desde el menú (o la invitación) y se guardan sin cuenta.
+  // En iPhone solo funcionan con pulso añadida a la pantalla de inicio (iOS 16.4 o posterior).
+  // Niveles: «importante» (lo importante, la última hora y el resumen de la mañana) o «ultimahora».
+  const AVISOS = {
+    soporte: 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window,
+    instalada: matchMedia('(display-mode: standalone)').matches || navigator.standalone === true,
+    ios: /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+  };
+  // En iPhone hace falta tenerla instalada; en Android y ordenador, no
+  const avisosPosibles = () => AVISOS.soporte && (!AVISOS.ios || AVISOS.instalada);
+  const nivelAvisos = () => leer('pulso-avisos') || '';
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => null);
+
+  function avisosHTML() {
+    const cab = '<h2 class="menu-tit" id="avisos-titulo">Avisos en el móvil</h2>';
+    const caja = (dentro) => `<section class="menu-bloque avisos" id="menu-avisos" aria-labelledby="avisos-titulo">${cab}${dentro}</section>`;
+    if (AVISOS.ios && !AVISOS.instalada) {
+      return caja('<p class="avisos-txt">Para recibir lo importante en el móvil, añade pulso a tu pantalla de inicio: pulsa <b>Compartir</b> y después <b>«Añadir a pantalla de inicio»</b>. Ábrela desde ahí y activa los avisos.</p>');
+    }
+    if (!AVISOS.soporte) return '';
+    if (Notification.permission === 'denied') {
+      return caja(`<p class="avisos-txt">Has bloqueado los avisos de pulso. Para recibirlos, actívalos en ${AVISOS.ios ? 'Ajustes → Notificaciones → pulso' : 'los ajustes del navegador'}.</p>`);
+    }
+    const n = nivelAvisos();
+    if (!n) {
+      return caja(`<button type="button" class="menu-cuenta-btn" data-avisos-activar><b>Activar avisos</b><span>Lo importante, la última hora y un resumen por la mañana. Como mucho unos pocos al día y nada de noche.</span></button>`);
+    }
+    return caja(`<div class="pref">
+        <p id="pref-avisos">Recibir</p>
+        <div class="seg" role="group" aria-labelledby="pref-avisos">
+          <button type="button" data-avisos-nivel="importante" aria-pressed="${n === 'importante'}">Lo importante</button>
+          <button type="button" data-avisos-nivel="ultimahora" aria-pressed="${n === 'ultimahora'}">Solo última hora</button>
+        </div>
+      </div>
+      <button type="button" class="avisos-quitar" data-avisos-quitar>Desactivar avisos</button>`);
+  }
+  const repintarAvisos = () => { const v = $('#menu-avisos'); if (v) v.outerHTML = avisosHTML(); };
+
+  const bytesClave = (s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
+  async function guardarSuscripcion(nivel) {
+    const reg = await navigator.serviceWorker.ready;
+    let sus = await reg.pushManager.getSubscription();
+    if (!sus) {
+      const { clave } = await pedirJSON('/api/avisos');
+      sus = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: bytesClave(clave) });
+    }
+    const r = await fetch('/api/avisos', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ suscripcion: sus.toJSON(), nivel }) });
+    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'No se han podido activar los avisos.');
+    escribir('pulso-avisos', nivel);
+  }
+  // Tiene que llamarse justo al tocar el botón: iOS solo pide permiso si viene de un toque
+  async function activarAvisos() {
+    escribir('pulso-avisos-invitado', '1');
+    $('.invita-avisos')?.remove();
+    const permiso = await Notification.requestPermission();
+    if (permiso !== 'granted') { repintarAvisos(); avisar(permiso === 'denied' ? 'Avisos bloqueados. Puedes activarlos en los ajustes.' : 'Avisos sin activar'); return; }
+    try { await guardarSuscripcion('importante'); avisar('Avisos activados'); }
+    catch (e) { avisar('No se han podido activar los avisos. Inténtalo de nuevo.'); }
+    repintarAvisos();
+  }
+  async function quitarAvisos() {
+    try {
+      const sus = await (await navigator.serviceWorker.ready).pushManager.getSubscription();
+      if (sus) {
+        await fetch('/api/avisos', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ endpoint: sus.endpoint }) }).catch(() => null);
+        await sus.unsubscribe();
+      }
+    } catch (e) { /* aunque falle, aquí se dejan de mostrar como activos */ }
+    escribir('pulso-avisos', '');
+    avisar('Avisos desactivados');
+    repintarAvisos();
+  }
+  menu.addEventListener('click', async (e) => {
+    if (e.target.closest('[data-avisos-activar]')) return activarAvisos();
+    if (e.target.closest('[data-avisos-quitar]')) return quitarAvisos();
+    const b = e.target.closest('[data-avisos-nivel]');
+    if (b && b.dataset.avisosNivel !== nivelAvisos()) {
+      try { await guardarSuscripcion(b.dataset.avisosNivel); avisar(b.dataset.avisosNivel === 'ultimahora' ? 'Solo te avisaremos de la última hora' : 'Te avisaremos de lo importante'); }
+      catch (err) { avisar('No se ha podido cambiar. Inténtalo de nuevo.'); }
+      repintarAvisos();
+    }
+  });
+
+  // Al abrir: si el permiso se quitó en los ajustes o la suscripción desapareció, deja de constar como activo
+  async function revisarAvisos() {
+    if (!AVISOS.soporte || !nivelAvisos()) return;
+    try {
+      const sus = await (await navigator.serviceWorker.ready).pushManager.getSubscription();
+      if (Notification.permission !== 'granted' || !sus) escribir('pulso-avisos', '');
+    } catch (e) { /* nada */ }
+  }
+  // Invitación: una sola vez, con la app instalada, desde la 3.ª visita y si nunca se ha decidido
+  function invitarAvisos() {
+    if (!leerSesion('pulso-visita-contada')) {
+      escribirSesion('pulso-visita-contada', '1');
+      escribir('pulso-visitas', String((Number(leer('pulso-visitas')) || 0) + 1));
+    }
+    if (!avisosPosibles() || !AVISOS.instalada || nivelAvisos() || leer('pulso-avisos-invitado')) return;
+    if (Notification.permission !== 'default' || (Number(leer('pulso-visitas')) || 0) < 3) return;
+    const t = document.createElement('div');
+    t.className = 'invita-avisos';
+    t.setAttribute('role', 'dialog');
+    t.setAttribute('aria-label', 'Avisos en el móvil');
+    t.innerHTML = `<p><b>¿Te avisamos de lo importante?</b><span>Unos pocos avisos al día, nada de noche. Lo cambias en el menú.</span></p>
+      <div><button type="button" class="btn invita-no">Ahora no</button><button type="button" class="btn lleno invita-si">Activar</button></div>`;
+    t.querySelector('.invita-si').addEventListener('click', activarAvisos);
+    t.querySelector('.invita-no').addEventListener('click', () => { escribir('pulso-avisos-invitado', '1'); t.remove(); });
+    document.body.append(t);
+  }
+  revisarAvisos().then(() => setTimeout(invitarAvisos, 4000));
 
   setInterval(() => { if (estado.datos) pintarCabecera(); }, 60 * 1000);
   medir('pagina');

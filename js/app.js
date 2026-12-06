@@ -325,22 +325,22 @@
     if (estado.modo === 'flash') ajustarCartas();
   }
 
-  // Cielo de MET Norway → icono y palabras
+  // Cielo de MET Norway → palabras, y el tono que da color al bloque (los mismos colores de las secciones)
   function cielo(code) {
     const c = String(code || '').replace(/_(day|night|polartwilight)$/, '');
     const noche = /_night$/.test(code || '');
-    if (/thunder/.test(c)) return ['⛈️', 'Tormentas'];
-    if (/snow/.test(c)) return ['🌨️', 'Nieve'];
-    if (/sleet/.test(c)) return ['🌨️', 'Aguanieve'];
-    if (/heavyrain/.test(c)) return ['🌧️', 'Lluvia fuerte'];
-    if (/lightrain/.test(c)) return ['🌦️', 'Lluvia débil'];
-    if (/rain/.test(c)) return ['🌧️', /showers/.test(c) ? 'Chubascos' : 'Lluvia'];
-    if (/fog/.test(c)) return ['🌫️', 'Niebla'];
-    if (c === 'cloudy') return ['☁️', 'Nublado'];
-    if (c === 'partlycloudy') return [noche ? '☁️' : '⛅', 'Intervalos de nubes'];
-    if (c === 'fair') return [noche ? '🌙' : '🌤️', 'Poco nuboso'];
-    if (c === 'clearsky') return [noche ? '🌙' : '☀️', 'Despejado'];
-    return ['🌡️', ''];
+    if (/thunder/.test(c)) return ['Tormentas', 'lluvia'];
+    if (/snow/.test(c)) return ['Nieve', 'nieve'];
+    if (/sleet/.test(c)) return ['Aguanieve', 'nieve'];
+    if (/heavyrain/.test(c)) return ['Lluvia fuerte', 'lluvia'];
+    if (/lightrain/.test(c)) return ['Lluvia débil', 'lluvia'];
+    if (/rain/.test(c)) return [/showers/.test(c) ? 'Chubascos' : 'Lluvia', 'lluvia'];
+    if (/fog/.test(c)) return ['Niebla', 'nubes'];
+    if (c === 'cloudy') return ['Nublado', 'nubes'];
+    if (c === 'partlycloudy') return ['Intervalos de nubes', noche ? 'noche' : 'nubes'];
+    if (c === 'fair') return ['Poco nuboso', noche ? 'noche' : 'sol'];
+    if (c === 'clearsky') return ['Despejado', noche ? 'noche' : 'sol'];
+    return ['', 'nubes'];
   }
   // Salida y puesta del sol (ecuación clásica; error de un par de minutos, de sobra para esto)
   function sol(lat, lon, dia = new Date()) {
@@ -360,28 +360,30 @@
   // Los consejos del día: lo que de verdad cambia lo que haces (dos como mucho) y la luz que queda
   function consejos(d, l) {
     const c = [];
-    if (d.lluvia?.ya) c.push(['☔', d.lluvia.tormenta ? 'Hay tormenta ahora: mejor a cubierto.' : 'Está lloviendo: paraguas a mano.']);
-    else if (d.lluvia) c.push(['☂️', d.lluvia.tormenta ? `Tormentas hacia las ${d.lluvia.desde}: atento al cielo.` : `Lloverá hacia las ${d.lluvia.desde}: coge paraguas.`]);
-    if (d.nieve) c.push(['❄️', 'Puede nevar: cuidado si vas en coche.']);
-    if (d.min <= 2) c.push(['🧣', `Mucho frío: bajará a ${d.min}°.`]);
-    else if (d.max <= 10) c.push(['🧥', `Abrígate: no pasará de ${d.max}°.`]);
-    if (d.max >= 32) c.push(['🥵', `Calor fuerte, hasta ${d.max}°: agua y sombra.`]);
-    if (d.viento >= 40) c.push(['💨', `Viento fuerte, hasta ${d.viento} km/h.`]);
-    if (!c.length && /clearsky|fair/.test(d.cielo) && d.max >= 14 && d.max <= 30) c.push(['😎', 'Buen día para salir.']);
-    if (!c.length) c.push(['👌', 'Tiempo tranquilo: sin sorpresas.']);
+    if (d.lluvia?.ya) c.push(d.lluvia.tormenta ? 'Hay tormenta ahora. Mejor a cubierto.' : 'Está lloviendo. Paraguas a mano.');
+    else if (d.lluvia) c.push(d.lluvia.tormenta ? `Tormentas hacia las ${d.lluvia.desde}. Atento al cielo.` : `Lloverá hacia las ${d.lluvia.desde}. Coge paraguas.`);
+    if (d.nieve) c.push('Puede nevar. Cuidado si vas en coche.');
+    if (d.min <= 2) c.push(`Bajará a ${d.min}°. Abrígate bien.`);
+    else if (d.max <= 10) c.push(`No pasará de ${d.max}°. Chaqueta sí o sí.`);
+    if (d.max >= 32) c.push(`Hasta ${d.max}°. Agua y sombra.`);
+    if (d.viento >= 40) c.push(`Rachas de hasta ${d.viento} km/h.`);
+    if (!c.length && /clearsky|fair/.test(d.cielo) && d.max >= 14 && d.max <= 30) c.push('Buen día para estar fuera.');
+    if (!c.length) c.push('Sin sorpresas: tiempo tranquilo.');
     const s = sol(l.lat, l.lon), ahora = Date.now();
     const hl = (t) => t.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', timeZone: ZONA });
     const luz = ahora < s.pone.getTime()
-      ? ['🌇', `Anochece a las ${hl(s.pone)}`]
-      : ['🌅', `Mañana amanece a las ${hl(sol(l.lat, l.lon, new Date(ahora + 864e5)).sale)}`];
+      ? `Anochece a las ${hl(s.pone)}.`
+      : `Mañana amanece a las ${hl(sol(l.lat, l.lon, new Date(ahora + 864e5)).sale)}.`;
     return [...c.slice(0, 2), luz];
   }
   // El selector de lugar (lista del sistema: en el móvil sale su rueda nativa)
   const selectorLugar = (etiqueta) => `<select data-tiempo-ciudad aria-label="${esc(etiqueta)}">
       <option value="" selected disabled>${esc(etiqueta)}</option>
-      <option value="gps">📍 Usar mi ubicación</option>
+      <option value="gps">Usar mi ubicación</option>
       ${CIUDADES.map(([n]) => `<option value="${esc(n)}">${esc(n)}</option>`).join('')}
     </select>`;
+  // Un bloque de color plano, como las tarjetas de sección: el color lo pone el cielo
+  // (azul si llueve, cálido si hace sol, gris si está nublado, lavanda de noche).
   function tiempoHTML() {
     const l = tiempo.lugar, d = tiempo.datos;
     // Pasada media hora, se pide otra vez (sin parpadeo: se sigue viendo lo que había)
@@ -389,28 +391,32 @@
       tiempoHTML.pidiendo = true; setTimeout(() => { tiempoHTML.pidiendo = false; pedirTiempo(); }, 0);
     }
     if (!l || tiempo.estado === 'sin-permiso' || (tiempo.estado === 'error' && !d)) {
-      const msg = tiempo.estado === 'sin-permiso' ? 'No hemos podido saber dónde estás. Elige tu ciudad:'
-        : tiempo.estado === 'error' ? 'El tiempo no ha cargado. Prueba otra vez:' : '';
-      return `<section class="tiempo tp-pregunta" data-tiempo aria-label="El tiempo de hoy">
-        <p class="tp-preg"><b>¿Paraguas o gafas de sol?</b>${msg ? ` ${esc(msg)}` : ' Mira el tiempo de hoy donde estás.'}</p>
+      const msg = tiempo.estado === 'sin-permiso' ? 'No sabemos dónde estás. Elige tu ciudad.'
+        : tiempo.estado === 'error' ? 'El tiempo no ha cargado. Prueba otra vez.' : 'El tiempo de hoy donde estés, con lo que te conviene saber.';
+      return `<section class="tiempo tp-pregunta" data-tono="pregunta" data-tiempo aria-label="El tiempo de hoy">
+        <h2 class="tp-preg">¿Paraguas o gafas de sol?</h2>
+        <p class="tp-msg">${esc(msg)}</p>
         <div class="tp-botones">
-          <button type="button" class="tp-btn principal" data-tiempo-gps>📍 Usar mi ubicación</button>
-          <label class="tp-btn">Elegir ciudad${selectorLugar('Elegir ciudad')}</label>
+          <button type="button" class="btn lleno" data-tiempo-gps>Usar mi ubicación</button>
+          <label class="btn tp-elegir">Elegir ciudad${selectorLugar('Elegir ciudad')}</label>
         </div>
       </section>`;
     }
-    if (!d) return `<section class="tiempo tp-cargando" data-tiempo aria-label="El tiempo de hoy" aria-busy="true"><p>Mirando el cielo de ${esc(l.nombre)}…</p></section>`;
-    const [ico, txt] = cielo(d.ahora.cielo);
-    const [, txtDia] = cielo(d.cielo);
-    return `<section class="tiempo" data-tiempo aria-label="El tiempo de hoy en ${esc(l.nombre)}">
-      <div class="tp-fila">
-        <span class="tp-ico" aria-hidden="true">${ico}</span>
-        <b class="tp-temp">${d.ahora.temp}°</b>
-        <span class="tp-txt"><b>${esc(txt || txtDia)}</b><span>De ${d.min}° a ${d.max}° en 12 horas</span></span>
-        <label class="tp-lugar">${l.tipo === 'gps' ? '<span aria-hidden="true">📍</span>' : ''}<span class="tp-nombre">${esc(l.nombre)}</span>${selectorLugar('Cambiar de sitio')}</label>
+    if (!d) return `<section class="tiempo tp-cargando" data-tono="nubes" data-tiempo aria-label="El tiempo de hoy" aria-busy="true">
+        <span class="etq tp-lugar"><b>${esc(l.nombre)}</b></span><p class="tp-msg">Mirando el cielo…</p></section>`;
+    const [txt, tonoYa] = cielo(d.ahora.cielo);
+    const [txtDia] = cielo(d.cielo);
+    const tono = d.max >= 30 && tonoYa === 'sol' ? 'calor' : tonoYa;
+    return `<section class="tiempo" data-tono="${tono}" data-tiempo aria-label="El tiempo de hoy en ${esc(l.nombre)}">
+      <div class="tp-cab">
+        <label class="etq tp-lugar"><b>${esc(l.nombre)}<svg viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></b>${selectorLugar('Cambiar de sitio')}</label>
+        <span class="tp-fuente">MET Norway</span>
       </div>
-      <ul class="tp-consejos">${consejos(d, l).map(([i, t]) => `<li><span aria-hidden="true">${i}</span>${esc(t)}</li>`).join('')}</ul>
-      <p class="tp-fuente">Pronóstico: ${esc(d.fuente || 'MET Norway')}</p>
+      <div class="tp-ahora">
+        <b class="tp-temp">${d.ahora.temp}°</b>
+        <p class="tp-txt"><b>${esc(txt || txtDia)}</b>De ${d.min}° a ${d.max}° en 12 horas</p>
+      </div>
+      <ul class="tp-consejos">${consejos(d, l).map((t) => `<li>${esc(t)}</li>`).join('')}</ul>
     </section>`;
   }
 

@@ -458,33 +458,37 @@ main.flash .slide { scroll-margin-top: var(--cab); }
 .saludo h1 .fp-dia, .saludo h1 .fp-fecha { display: block; }
 .saludo h1 .fp-fecha { font-size: .62em; font-weight: 700; letter-spacing: -0.02em; color: var(--suave); margin-top: 4px; }
 
-/* El tiempo de hoy (portada Flash) */
-.tiempo { display: grid; gap: 10px; padding: 14px 16px; border-radius: var(--r-m); background: var(--bg); border: 1px solid var(--linea); }
-.tp-fila { display: grid; grid-template-columns: auto auto minmax(0, 1fr); grid-template-areas: "lugar lugar lugar" "ico temp txt"; align-items: center; gap: 8px 10px; }
-.tp-ico { grid-area: ico; } .tp-temp { grid-area: temp; } .tp-txt { grid-area: txt; } .tp-lugar { grid-area: lugar; justify-self: start; }
-.tp-ico { font-size: 34px; line-height: 1; }
-.tp-temp { font-weight: 850; font-stretch: var(--ancha); font-size: 40px; line-height: 1; letter-spacing: -0.04em; }
-.tp-txt { display: grid; gap: 2px; font-size: 14px; line-height: 1.25; min-width: 0; }
-.tp-txt b { font-weight: 700; }
-.tp-txt span { color: var(--suave); }
-/* El lugar es a la vez el botón de cambiarlo: un select invisible encima */
-.tp-lugar { position: relative; display: inline-flex; align-items: center; gap: 4px; max-width: 100%;
-  font-size: 13px; font-weight: 650; padding: 5px 10px; border-radius: 999px; background: var(--sup); cursor: pointer; }
-.tp-lugar .tp-nombre { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.tp-lugar::after { content: '▾'; font-size: 10px; color: var(--suave); }
-.tp-lugar select, .tp-btn select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; font-size: 16px; }
-.tp-lugar:has(select:focus-visible), .tp-btn:has(select:focus-visible) { outline: 2px solid var(--tinta); outline-offset: 2px; }
-.tp-consejos { list-style: none; display: grid; gap: 6px; margin: 0; padding: 10px 0 0; border-top: 1px solid var(--linea); font-size: 14.5px; font-weight: 550; line-height: 1.3; }
-.tp-consejos li { display: grid; grid-template-columns: 1.4em minmax(0, 1fr); gap: 6px; }
-.tp-fuente { font-size: 11px; color: var(--suave); }
-.tp-pregunta { gap: 12px; }
-.tp-preg { font-size: 15px; line-height: 1.35; color: var(--suave); }
-.tp-preg b { display: block; color: var(--tinta); font-size: 17px; font-weight: 800; margin-bottom: 2px; }
+/* El tiempo de hoy (portada Flash): un bloque de color plano, como las tarjetas de sección.
+   El color lo pone el cielo y sale de la misma paleta: azul Mundo si llueve, Cultura si hace sol,
+   España si aprieta el calor, Ciencia de noche. Texto siempre en tinta oscura, de día y de noche. */
+.tiempo { --c: #d2d6d9; background: var(--c); color: var(--oscuro); border-radius: var(--r-m); padding: 14px 16px 16px; display: grid; gap: 12px; }
+.tiempo[data-tono=lluvia]   { --c: #94d9ff; }
+.tiempo[data-tono=nieve]    { --c: #b9ecff; }
+.tiempo[data-tono=sol]      { --c: #ffd59a; }
+.tiempo[data-tono=calor]    { --c: #ffb08a; }
+.tiempo[data-tono=noche]    { --c: #b7c6ff; }
+.tiempo[data-tono=pregunta] { --c: var(--marca); }
+.tp-cab { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+/* El sitio es la etiqueta de sección (fondo oscuro, letra del color del bloque) y a la vez el botón para cambiarlo */
+.tp-lugar { position: relative; font-size: 13.5px; min-width: 0; cursor: pointer; }
+.tp-lugar b { background: var(--oscuro); color: var(--c); display: inline-flex; align-items: center; gap: 6px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tp-lugar svg { width: 9px; height: 6px; flex: none; }
+.tp-lugar select, .tp-elegir select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; font-size: 16px; }
+.tp-lugar:has(select:focus-visible) b, .tp-elegir:has(select:focus-visible) { outline: 2px solid var(--oscuro); outline-offset: 2px; }
+.tp-fuente { font-size: 11.5px; font-weight: 600; opacity: 0.6; white-space: nowrap; }
+.tp-ahora { display: flex; align-items: center; gap: 14px; }
+.tp-temp { font-weight: 850; font-stretch: var(--ancha); font-size: 64px; line-height: 0.82; letter-spacing: -0.05em; }
+.tp-txt { font-size: 14.5px; line-height: 1.3; }
+.tp-txt b { display: block; font-size: 17px; font-weight: 800; letter-spacing: -0.01em; }
+/* Los consejos, con el mismo cuadradito que los puntos de cada noticia */
+.tp-consejos { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.tp-consejos li { position: relative; padding-left: 18px; font-size: 15px; font-weight: 550; line-height: 1.35; }
+.tp-consejos li::before { content: ""; position: absolute; left: 1px; top: 0.5em; width: 8px; height: 8px; border-radius: 2px; background: currentColor; }
+.tp-consejos li:last-child { font-weight: 450; }
+.tp-preg { font-weight: 850; font-stretch: var(--ancha); font-size: 24px; line-height: 1.02; letter-spacing: -0.03em; }
+.tp-msg { font-size: 14.5px; line-height: 1.35; margin-top: -6px; }
 .tp-botones { display: flex; flex-wrap: wrap; gap: 8px; }
-.tp-btn { position: relative; display: inline-flex; align-items: center; gap: 6px; padding: 9px 14px; border-radius: 999px; font: inherit; font-size: 14px; font-weight: 700;
-  background: var(--sup); color: var(--tinta); border: 0; cursor: pointer; }
-.tp-btn.principal { background: var(--marca); color: var(--oscuro); }
-.tp-cargando p { font-size: 14px; color: var(--suave); }
+.tp-elegir { position: relative; }
 .saludo p { color: var(--suave); }
 
 /* Cuenta atrás (amarillo de marca). Es un botón: lleva a la sección del 29N */
@@ -1112,7 +1116,8 @@ body { top: 0 !important; }
 /* Móviles muy bajos: la portada Flash prescinde del lema */
 @media (max-height: 680px) {
   .saludo p { display: none; }
-  .tp-fuente, .tp-consejos li:nth-child(n+2) { display: none; }
+  .tp-msg, .tp-consejos li:nth-child(n+2) { display: none; }
+  .tp-temp { font-size: 52px; }
 }
 /* Pantallas muy bajas (móvil en horizontal): la portada Flash se queda en lo esencial */
 @media (max-height: 600px) {

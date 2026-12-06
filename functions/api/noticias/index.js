@@ -1,6 +1,7 @@
 // GET /api/noticias → lo que ve el lector, con el mismo formato que tenía data/noticias.json.
 // Las programadas aparecen solas al llegar su hora: no hace falta que nada "las publique".
 import { json, VISIBLE, PORTADA_HORAS, isoMadrid, montarPortada, leerUltimaHora, leerRecuento, diaMadrid } from '../../../servidor/comun.js';
+import { asegurarArticulos, fichaArticulo } from '../../../servidor/articulos.js';
 
 export async function onRequestGet({ env }) {
   const ahora = Date.now();
@@ -62,6 +63,13 @@ export async function onRequestGet({ env }) {
   // "Actualizado": lo último que ha cambiado de lo que se ve
   // Recuento en directo (noche electoral): va en la misma respuesta, así no hace falta otra petición
   const recuento = await leerRecuento(env);
+  // «A fondo»: los 3 últimos artículos (de la última semana) para la tarjeta de la portada
+  let articulos = [];
+  try {
+    await asegurarArticulos(env);
+    ({ results: articulos } = await env.DB.prepare('SELECT * FROM articulos WHERE retirado IS NULL AND publicado >= ? ORDER BY publicado DESC LIMIT 3')
+      .bind(ahora - 7 * 24 * 3600000).all());
+  } catch (e) { articulos = []; }
   const ultima = Math.max(0, mom?.desde || 0, mom?.actualizado || 0, ultimaHora?.desde || 0,
     ...filas.map((f) => Math.max(f.publicar_en, Math.min(f.actualizada, ahora))));
 
@@ -75,6 +83,7 @@ export async function onRequestGet({ env }) {
     recuento,
     ultimaHora: ultimaHora ? { texto: ultimaHora.texto, detalle: ultimaHora.detalle, id: ultimaHora.id,
       desde: isoMadrid(ultimaHora.desde), hasta: isoMadrid(ultimaHora.hasta) } : null,
-    noticias
+    noticias,
+    articulos: articulos.map(fichaArticulo)
   }, 200, { 'Cache-Control': 'no-cache' });
 }

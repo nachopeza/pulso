@@ -193,7 +193,7 @@
       else a.removeAttribute('aria-current');
     });
     const vistas = { hoy: vistaHoy, noticias: vistaNoticias, editar: () => vistaEditor(decodeURIComponent(arg || '')),
-      nueva: () => vistaEditor(null), portada: vistaPortada, publicidad: vistaPublicidad, comentarios: () => vistaComentarios(arg), momentos: vistaMomentos, redes: () => vistaRedes(arg, location.hash.split('/')[3]), usuarios: vistaUsuarios, estadisticas: () => vistaEstadisticas(arg) };
+      nueva: () => vistaEditor(null), portada: vistaPortada, publicidad: vistaPublicidad, comentarios: () => vistaComentarios(arg), momentos: vistaMomentos, redes: () => vistaRedes(arg, location.hash.split('/')[3]), usuarios: vistaUsuarios, afondo: vistaAfondo, estadisticas: () => vistaEstadisticas(arg) };
     const f = vistas[nombre] || vistaHoy;
     vista.onclick = null; vista.oninput = null; vista.onchange = null; vista.onsubmit = null;   // los que deja puestos la vista anterior
     try {
@@ -1189,6 +1189,30 @@ Escrutado: 98 %">${esc((v.detalle || []).join('\n'))}</textarea></div>
   }
 
   // ---------- 8. Momentos: mañana, tarde y noche ----------
+
+  // «A fondo»: los artículos de interés. Los escribe y publica solo el agente (tarea «Mediodía»);
+  // aquí solo se ven y, si alguno no debe estar, se retira.
+  async function vistaAfondo() {
+    const d = await api('admin/articulos');
+    const pub = puedePublicar();
+    const lista = d.articulos || [];
+    vista.innerHTML = `
+      <div class="cabeza">
+        <div><h1>A fondo</h1><p>Artículos de interés que escribe y publica el agente cada día laborable a mediodía. Si alguno no debe estar, retíralo.</p></div>
+      </div>
+      ${lista.length ? `<ul class="lista-af">${lista.map((a) => `<li class="${a.retirado ? 'retirado' : ''}">
+          <div><a href="/a-fondo/${esc(a.id)}" target="_blank" rel="noopener"><b>${esc(a.titulo)}</b></a>
+          <p class="nota">${esc(new Date(a.publicado).toLocaleString('es-ES', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' }))}. ${a.minutos} min${a.retirado ? '. Retirado' : ''}</p></div>
+          ${pub ? `<button type="button" class="btn btn-fino" data-af="${esc(a.id)}" data-retirar="${a.retirado ? '' : '1'}">${a.retirado ? 'Volver a publicar' : 'Retirar'}</button>` : ''}
+        </li>`).join('')}</ul>` : '<p class="nota">Todavía no hay artículos. El primero sale el próximo día laborable a mediodía.</p>'}`;
+    vista.onclick = async (e) => {
+      const b = e.target.closest('[data-af]');
+      if (!b) return;
+      b.disabled = true;
+      await api('admin/articulos', { metodo: 'POST', cuerpo: { id: b.dataset.af, retirar: !!b.dataset.retirar } });
+      vistaAfondo();
+    };
+  }
 
   async function vistaMomentos(cual) {
     const d = await api('admin/momentos');

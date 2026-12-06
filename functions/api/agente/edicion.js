@@ -126,48 +126,8 @@ export async function onRequestPost({ request, env, waitUntil }) {
     if (waitUntil) waitUntil(avisos); else await avisos;
   }
 
-  // 4. Aviso por email a quien puede publicar, con toda la edición para revisarla desde el móvil
-  const { results: equipo } = await env.DB.prepare("SELECT email FROM usuarios WHERE activo = 1 AND rol IN ('admin', 'editor')").all();
+  // 4. Sin email: pulso funciona solo (desde el 6 de diciembre de 2026). La edición se ve en el panel;
+  // si un agente necesita que Nacho decida algo, usa /api/agente/aviso.
   const propuestas = preparadas.filter((p) => p.propuesta);
-  const alternativas = preparadas.filter((p) => !p.propuesta);
-  const ficha = (p) => {
-    const d = p.datos;
-    return [
-      `${p.destacado ? '★ DESTACADA · ' : ''}${d.categoria.toUpperCase()} · importancia ${p.importancia}/5${p.sustituye ? ' · ACTUALIZACIÓN' : ''}${p.fijada ? ' · fijada' : ''}`,
-      d.titular,
-      d.entradilla,
-      ...(d.puntos || []).map((x) => `  · ${x}`),
-      d.porque ? `Por qué te importa: ${d.porque}` : '',
-      `Fuentes: ${(d.fuentes || []).map((f) => `${f.medio} (${f.url})`).join(', ')}`,
-      d.imagen ? `Foto: ${d.imagen.credito || 'sí'}` : 'Sin foto',
-      d.montaje ? `🎨 PIDE MONTAJE: ${d.montaje}` : '',
-      `Editar: ${env.SITIO}/admin/#/editar/${p.id}`
-    ].filter(Boolean).join('\n');
-  };
-  const retiradas = [];
-  for (const id of retirar) {
-    const f = await env.DB.prepare('SELECT titular FROM noticias WHERE id = ? AND retirar_en = ?').bind(id, autoEn).first();
-    if (f) retiradas.push(`- ${f.titular}`);
-  }
-  const ed = EDICIONES[tipo];
-  // Las rondas ya están publicadas: no se manda email (serían más de 20 al día). Se revisan en el panel.
-  if (ronda) return json({ ok: true, dia, tipo, edicion, publicaA: isoMadrid(autoEn), noticias: preparadas.length, propuestas: propuestas.length, email: false });
-  const emailOk = equipo.length ? await enviarEmail(env, {
-    para: equipo.map((u) => u.email),
-    asunto: `Edición ${ed.nombre} lista: ${propuestas.length} propuestas de ${preparadas.length}, sale sola a las ${hora}`,
-    boton: { texto: 'Revisar la edición', url: `${env.SITIO}/admin/#/hoy` },
-    texto: [
-      tipo === 'manana' ? 'Buenos días:' : 'Hola:',
-      `El agente ha preparado la edición ${ed.nombre} con ${preparadas.length} noticias. Propone publicar ${propuestas.length}. Si no haces nada, salen solas a las ${hora}.`,
-      `Para aceptarla tal cual, cambiar cuáles salen o publicarla ya: ${env.SITIO}/admin/#/hoy`,
-      `══ PROPUESTAS (${propuestas.length}) ══`,
-      ...propuestas.map(ficha),
-      alternativas.length ? `══ ALTERNATIVAS (${alternativas.length}), no salen si no las activas ══` : '',
-      ...alternativas.map(ficha),
-      retiradas.length ? `══ SE QUITAN DE PORTADA A LAS ${hora} ══\n${retiradas.join('\n')}` : '',
-      'pulso'
-    ].filter(Boolean).join('\n\n')
-  }) : false;
-
-  return json({ ok: true, dia, tipo, edicion, publicaA: isoMadrid(autoEn), noticias: preparadas.length, propuestas: propuestas.length, email: emailOk });
+  return json({ ok: true, dia, tipo, edicion, publicaA: isoMadrid(autoEn), noticias: preparadas.length, propuestas: propuestas.length, email: false });
 }

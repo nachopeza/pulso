@@ -72,7 +72,7 @@ ${cabeza}
 <body>
 <header class="cabecera">
   <a class="logo" href="/">pulso<span>.</span></a>
-  <nav class="cab-nav" aria-label="Principal"><a href="/hemeroteca">Hemeroteca</a><a class="volver" href="/">Portada</a></nav>
+  <nav class="cab-nav" aria-label="Principal"><a href="/a-fondo">A fondo</a><a href="/hemeroteca">Hemeroteca</a><a class="volver" href="/">Portada</a></nav>
 </header>
 <main>
 ${cuerpo}

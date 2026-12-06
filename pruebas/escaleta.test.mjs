@@ -1,4 +1,4 @@
-// Pruebas de la escaleta que se aprueba sola a los 10 minutos si nadie se opone.
+// Pruebas de la escaleta que se aprueba sola (desde el 6 de diciembre de 2026, en la siguiente vuelta del reloj).
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { crearD1 } from './d1.mjs';
@@ -23,20 +23,24 @@ const post = async (ruta, cuerpo) => {
   return (await m.onRequestPost({ request: new Request('https://pulso.com.es/x', { method: 'POST', body: JSON.stringify(cuerpo) }), env, data: editor })).json();
 };
 
-test('al llegar, cada pieza se aprueba sola 10 minutos después, y la respuesta dice cuándo', async () => {
+test('al llegar, cada pieza queda lista para aprobarse en la siguiente vuelta del reloj', async () => {
   const antes = Date.now();
   const r = await entregar('manana', [pieza('07:45'), pieza('07:45', 'x')]);
   const f = filas();
   assert.equal(f.length, 2);
   for (const p of f) {
     assert.equal(p.estado, 'revisar');
-    assert.ok(p.auto_en >= antes + 10 * 60000 && p.auto_en <= Date.now() + 10 * 60000);
+    assert.ok(p.auto_en >= antes && p.auto_en <= Date.now());
   }
   assert.equal(r.autoEn, f[0].auto_en);
+  assert.equal(await aprobarVencidas(env, Date.now()), 2);
 });
+// En las demás pruebas el plazo se pone en el futuro para ver qué hace el panel antes de que venza
+const plazoFuturo = () => env.DB.db.prepare('UPDATE piezas SET auto_en = ? WHERE auto_en IS NOT NULL').run(Date.now() + 600000);
 
 test('aprobarVencidas aprueba solo lo que pasó su plazo y sigue «por revisar»', async () => {
   await entregar('manana', [pieza('07:45'), pieza('09:00'), pieza('10:00')]);
+  plazoFuturo();
   const [a, b, c] = filas();
   env.DB.db.prepare('UPDATE piezas SET auto_en = 1 WHERE id IN (?, ?)').run(a.id, b.id);
   env.DB.db.prepare("UPDATE piezas SET estado = 'cambiar' WHERE id = ?").run(b.id);
@@ -66,6 +70,7 @@ test('editar una pieza la saca del automático', async () => {
 test('«Aceptar» de una tanda aprueba solo esa tanda', async () => {
   await entregar('manana', [pieza('07:45'), pieza('07:45', 'x')]);
   await entregar('tarde', [pieza('15:00')]);
+  plazoFuturo();
   const r = await post('confirmar', { dia: DIA, tanda: 'manana' });
   assert.equal(r.aprobadas, 2);
   assert.deepEqual(filas().map((p) => p.estado), ['aprobada', 'aprobada', 'revisar']);

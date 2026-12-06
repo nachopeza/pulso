@@ -1664,3 +1664,24 @@ main.arrastrando { will-change: transform, opacity; }
 .invita-avisos .btn.lleno { background: var(--marca); color: var(--oscuro); border-color: var(--marca); }
 @keyframes invita-entra { from { opacity: 0; translate: 0 16px; } }
 @media (prefers-reduced-motion: reduce) { .invita-avisos { animation: none; } }
+
+/* ---------- A fondo (artículos de interés) ---------- */
+/* Flash: una tarjeta del color de su sección, como las noticias, pero sin foto: manda el título */
+.carta.afondo { display: flex; flex-direction: column; gap: 18px; }
+.af-hueco { flex: 1 1 0; }
+.af-cuerpo { flex: 0 1 auto; display: grid; gap: 14px; min-height: 0; overflow: hidden; }
+.carta.afondo h2 { font-size: clamp(30px, min(5.4svh, 9.4vw), 52px); }
+.af-entradilla { font-size: clamp(16px, 2.2svh, 19px); line-height: 1.42; font-weight: 500; }
+.carta.afondo .acciones { margin-top: 0; }
+.carta.afondo .btn:not(.lleno) { background: transparent; border-color: currentColor; color: var(--oscuro); }
+a.btn { text-decoration: none; }
+/* Lista: un bloque con los últimos artículos, cada uno con el color de su sección */
+.af-bloque .bloque-cab { border-bottom-color: var(--tinta); }
+.af-todos { margin-left: auto; text-decoration: none; background: var(--sup); color: var(--tinta); }
+.af-items { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+.af-item { display: grid; align-content: start; gap: 10px; padding: 16px 18px 18px; border-radius: var(--r-m); background: var(--c); color: var(--oscuro); text-decoration: none; }
+.af-item .etq b { background: var(--oscuro); color: var(--c); }
+.af-item h3 { font-weight: 850; font-stretch: var(--ancha); font-size: 21px; line-height: 1.08; letter-spacing: -0.02em; text-wrap: balance; }
+.af-item p { font-size: 14.5px; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.af-item:hover h3 { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; }
+.af-item:focus-visible { outline: 3px solid var(--tinta); outline-offset: 3px; }

@@ -589,3 +589,10 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--marca); out
   .decision-botones, .decision-botones .btn { flex: 1; justify-content: center; }
   .cajon { width: 100vw; }
 }
+
+/* A fondo */
+.lista-af { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.lista-af li { display: flex; align-items: center; gap: 14px; justify-content: space-between; padding: 12px 14px; border-radius: 12px; background: var(--sup, #f1f1ee); }
+.lista-af li a { color: inherit; text-decoration: none; }
+.lista-af li.retirado { opacity: .55; }
+.lista-af .nota { margin: 2px 0 0; }

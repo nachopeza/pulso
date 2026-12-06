@@ -530,6 +530,42 @@
     </section>`;
   }
 
+  // ---------- «A fondo»: el artículo de interés del día ----------
+  // Una tarjeta del color de su sección con la etiqueta «A fondo»; el artículo se lee en su página.
+  const articuloAF = () => (estado.datos?.articulos || [])[0] || null;
+  function afondoFlashHTML() {
+    const a = articuloAF();
+    if (!a) return '';
+    const c = CATS[a.tema] ? a.tema : 'sociedad';
+    return `<section class="slide" data-cat="${c}" aria-label="A fondo">
+      <article class="carta afondo">
+        <div class="af-cab"><span class="etq af-etq"><b>${esc(CATS[c])}</b><span class="hora">${a.minutos} min de lectura</span></span></div>
+        <div class="hueco af-hueco"><div class="gigante" aria-hidden="true">A fondo</div></div>
+        <div class="af-cuerpo">
+          <h2>${esc(a.titulo)}</h2>
+          <p class="af-entradilla">${esc(a.entradilla)}</p>
+        </div>
+        <div class="acciones">
+          <a class="btn lleno" href="/a-fondo/${encodeURIComponent(a.id)}">Leer el artículo</a>
+          <a class="btn" href="/a-fondo">Más A fondo</a>
+        </div>
+      </article>
+    </section>`;
+  }
+  function afondoListaHTML() {
+    const lista = estado.datos?.articulos || [];
+    if (!lista.length) return '';
+    return `<section class="bloque af-bloque" aria-labelledby="b-afondo">
+      <div class="bloque-cab"><h2 id="b-afondo">A fondo</h2><a class="bloque-extra af-todos" href="/a-fondo">Todos</a></div>
+      <div class="af-items">${lista.map((a) => {
+        const c = CATS[a.tema] ? a.tema : 'sociedad';
+        return `<a class="af-item" data-cat="${c}" href="/a-fondo/${encodeURIComponent(a.id)}">
+          <span class="etq"><b>${esc(CATS[c])}</b><span class="hora">${a.minutos} min</span></span>
+          <h3>${esc(a.titulo)}</h3><p>${esc(a.entradilla)}</p></a>`;
+      }).join('')}</div>
+    </section>`;
+  }
+
   function flashHTML(lista) {
     // Primera tarjeta: el día («Domingo, / 6 de diciembre»), el tiempo que va a hacer donde estás
     // (con consejos: paraguas, abrigo…) y lo que tienes que saber (el resumen del momento).
@@ -557,7 +593,7 @@
         <p class="hora">${esc(fechaLarga())}</p>
         <h2>Ya estás al día.</h2>
         <div style="display:grid;gap:14px;align-content:start">
-          <p class="resumen">Has repasado ${lista.length} ${lista.length === 1 ? 'noticia' : 'noticias'}. Seguimos la actualidad durante todo el día y añadimos noticias cada 45 minutos.</p>
+          <p class="resumen">Has repasado ${lista.length} ${lista.length === 1 ? 'noticia' : 'noticias'}. Seguimos la actualidad durante todo el día y añadimos noticias cada hora.</p>
           <p class="como">${COMO_TRABAJAMOS}</p>
         </div>
         <div class="acciones"><button type="button" class="btn" data-arriba>Volver al principio</button></div>
@@ -593,6 +629,7 @@
     const enPortada = estado.cat === 'todo';
     const cartas = lista.map((n, i) => cartaHTML(n, i, lista.length, !enPortada && i === 0 ? estado.cat : null)
       + (!enPortada && i === 0 ? recuentoHTML(true) : '')
+      + (enPortada && i === Math.min(2, lista.length - 1) ? afondoFlashHTML() : '')
       + ((i + 1) % PUBLI_FLASH === 0 && i < lista.length - 1 ? publi() : '')).join('');
     return (enPortada ? ultimaHoraHTML(true) + portada + recuentoHTML(true) : (lista.length ? '' : recuentoHTML(true)))
       + cartas + vacio + final + (lista.length ? pie : '');
@@ -1059,6 +1096,7 @@
       ${recuentoHTML(false)}
       ${cintaHTML()}
       ${apertura ? `<div class="apertura">${tarjetaHTML(apertura, true)}${rioHTML()}</div>` : ''}
+      ${afondoListaHTML()}
       ${html}
       ${bloques.length < 2 ? publiHTML('portada') : ''}
       ${breves.length ? `<section class="bloque breves" aria-labelledby="b-breves">

@@ -3,7 +3,8 @@
 Uso:  python3 scripts/enviar.py edicion.json
       python3 scripts/enviar.py escaleta.json     (si el archivo trae "piezas", es una escaleta)
       python3 scripts/enviar.py ultimahora.json   (si trae "ultimaHora", pone o quita la «Última hora»)
-      python3 scripts/enviar.py recuento.json     (si trae "recuento", actualiza el recuento en directo)
+      python3 scripts/enviar.py articulo.json     (si trae "cuerpo", publica un artículo «A fondo»)
+      python3 scripts/enviar.py aviso.json        (si trae "aviso", le manda a Nacho un email para que decida algo)
 
 Necesita la variable de entorno PULSO_AGENTE_KEY (la clave del agente).
 PULSO_URL cambia la web de destino (por defecto https://pulso.com.es; en local http://localhost:8788).
@@ -34,8 +35,13 @@ except Exception as e:  # JSON roto: mejor saberlo antes de enviar
 es_escaleta = isinstance(edicion, dict) and "piezas" in edicion
 es_ultima = isinstance(edicion, dict) and "ultimaHora" in edicion
 es_recuento = isinstance(edicion, dict) and "recuento" in edicion
-ruta = ("/api/agente/recuento" if es_recuento else "/api/agente/ultimahora" if es_ultima
+es_articulo = isinstance(edicion, dict) and "cuerpo" in edicion
+es_aviso = isinstance(edicion, dict) and "aviso" in edicion
+ruta = ("/api/agente/aviso" if es_aviso else "/api/agente/articulo" if es_articulo
+        else "/api/agente/recuento" if es_recuento else "/api/agente/ultimahora" if es_ultima
         else "/api/agente/escaleta" if es_escaleta else "/api/agente/edicion")
+if es_aviso:
+    edicion = edicion["aviso"]
 if es_recuento:
     edicion = edicion["recuento"]
 if es_ultima:
@@ -59,16 +65,25 @@ for i, base in enumerate(destinos):
     try:
         with urllib.request.urlopen(peticion, timeout=120) as r:
             d = json.load(r)
+        if es_aviso:
+            print("Aviso enviado a Nacho." if d.get("email") else "OJO: el aviso se ha guardado pero el email no ha salido.")
+            sys.exit(0)
+        if es_ultima or es_recuento:
+            print("Última hora al día." if es_ultima else "Recuento al día.")
+            sys.exit(0)
+        if es_articulo:
+            print(f"Artículo publicado: {d['url']} ({d['minutos']} min de lectura).")
+            sys.exit(0)
         if es_escaleta:
-            print(f"Escaleta entregada: {d['piezas']} piezas ({d['tanda']}, {d['dia']}). Nacho las revisa en el panel.")
+            print(f"Escaleta entregada: {d['piezas']} piezas ({d['tanda']}, {d['dia']}). Se aprueba sola y sale por Buffer a su hora.")
+            sys.exit(0)
         elif d.get("tipo") == "ronda":
             # La ronda sale al momento y nunca manda email: no hay nada que avisar
             print(f"Ronda publicada a las {d['publicaA'][11:16]}: {d['propuestas']} de {d['noticias']} noticias ya están en la web. (Las rondas no mandan email.)")
             sys.exit(0)
         else:
             print(f"Edición {d['tipo']} entregada: {d['noticias']} noticias, {d['propuestas']} propuestas para publicar.")
-            print(f"Se publica sola a las {d['publicaA'][11:16]} si nadie la revisa antes.")
-        print("Email de aviso enviado." if d.get("email") else "OJO: no se ha podido enviar el email de aviso.")
+            print(f"Se publica sola a las {d['publicaA'][11:16]}.")
         sys.exit(0)
     except urllib.error.HTTPError as e:
         # El servidor ha respondido: el problema es el contenido, no la conexión. No se prueba otro dominio.

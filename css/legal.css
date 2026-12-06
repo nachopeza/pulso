@@ -206,3 +206,14 @@ a:focus-visible { outline: 3px solid var(--marca); outline-offset: 2px; border-r
 .publi-ads ins[data-ad-status="unfilled"] { display: none !important; }
 
 .fuentes-lista li::before { background: var(--suave); }
+
+/* A fondo: la etiqueta «A fondo» en oscuro y la sección al lado; la cifra grande en Archivo ancha */
+.af .art-etq a { background: #141414; color: var(--marca); }
+.af .art-etq span { margin-left: 8px; color: var(--suave); }
+.af-dato { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 4px 16px; margin: 28px 0; padding: 18px 20px;
+  background: var(--c, var(--marca)); color: #141414; border-radius: 14px; }
+.af-dato b { font-size: 46px; line-height: 0.9; font-weight: 850; font-stretch: 125%; letter-spacing: -0.04em; }
+.af-dato span { font-size: 16px; line-height: 1.35; font-weight: 550; }
+.af-corto { background: var(--sup); border-radius: 14px; padding: 18px 20px 8px; margin: 0 0 26px; }
+.af-corto h2 { margin: 0 0 12px; padding: 0; border: 0; font-size: 20px; }
+.af-corto .puntos li::before { background: var(--tinta); }

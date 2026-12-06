@@ -10,7 +10,7 @@
 // }
 // Si se reenvía la misma tanda, se sustituyen las piezas que nadie ha tocado todavía.
 import {
-  json, fallo, leerJSON, igualesSeguro, enviarEmail, diaMadrid, isoMadrid, limpiarPieza, REDES, EDICIONES
+  json, fallo, leerJSON, igualesSeguro, enviarEmail, diaMadrid, limpiarPieza, EDICIONES
 } from '../../../servidor/comun.js';
 
 const textoLibre = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
@@ -41,8 +41,9 @@ export async function onRequestPost({ request, env }) {
   }
   if (errores.length) return json({ error: 'La escaleta tiene errores', errores }, 400);
 
-  // Si nadie dice nada, se aprueba sola 10 minutos después (lo hace el reloj, que pasa cada 5)
-  const autoEn = ahora + 10 * 60 * 1000;
+  // Se aprueba sola en la siguiente vuelta del reloj (cada 5 minutos) y sale por Buffer a su hora.
+  // Desde el 6 de diciembre de 2026 nadie la revisa antes: pulso funciona solo.
+  const autoEn = ahora;
 
   // 2. Guardar: la parte de texto de esta tanda y sus piezas
   const previa = await env.DB.prepare('SELECT datos FROM escaletas WHERE dia = ?').bind(dia).first();
@@ -67,24 +68,18 @@ export async function onRequestPost({ request, env }) {
     ).bind(dia, tanda, p.hora, p.red, p.serie, p.noticia, p.texto, p.visual, p.alt, ahora, ahora, autoEn))
   ]);
 
-  // 3. Aviso por email
-  const { results: equipo } = await env.DB.prepare("SELECT email FROM usuarios WHERE activo = 1 AND rol IN ('admin', 'editor')").all();
-  const orden = [...piezas].sort((a, b) => a.hora.localeCompare(b.hora));
-  const horaTxt = isoMadrid(autoEn).slice(11, 16);
-  const emailOk = equipo.length ? await enviarEmail(env, {
-    para: equipo.map((u) => u.email),
-    asunto: `Escaleta de redes ${EDICIONES[tanda].nombre}: ${piezas.length} piezas, salen solas a las ${horaTxt}`,
-    boton: { texto: 'Revisar las piezas', url: `${env.SITIO}/admin/#/redes` },
-    texto: [
-      'Hola:',
-      `El community manager ha preparado ${piezas.length} piezas para redes. Si no dices nada, se aprueban solas a las ${horaTxt} y cada una sale a su hora.`,
-      `Para revisarlas con calma, entra y pulsa «Parar». Si te parecen bien, «Aceptar» y salen ya programadas. ${env.SITIO}/admin/#/redes`,
-      datos[tanda].resumen,
-      datos[tanda].alertas.length ? `ALERTAS:\n${datos[tanda].alertas.map((a) => `- ${a}`).join('\n')}` : '',
-      ...orden.map((p) => `${p.hora || '--:--'} · ${REDES[p.red]}${p.serie ? ` · ${p.serie}` : ''}\n${p.texto}`),
-      'pulso'
-    ].filter(Boolean).join('\n\n')
-  }) : false;
+  // 3. Email solo si el community manager ha dejado ALERTAS (algo que Nacho debe saber o decidir)
+  let emailOk = false;
+  if (datos[tanda].alertas.length) {
+    const { results: equipo } = await env.DB.prepare("SELECT email FROM usuarios WHERE activo = 1 AND rol = 'admin'").all();
+    emailOk = equipo.length ? await enviarEmail(env, {
+      para: equipo.map((u) => u.email),
+      asunto: `Redes: ${datos[tanda].alertas.length === 1 ? 'una alerta' : `${datos[tanda].alertas.length} alertas`} en la escaleta`,
+      boton: { texto: 'Ver en el panel', url: `${env.SITIO}/admin/#/redes` },
+      texto: ['La escaleta ya está programada y sale sola. El community manager avisa de esto:',
+        datos[tanda].alertas.map((a) => `- ${a}`).join('\n'), 'pulso'].join('\n\n')
+    }).catch(() => false) : false;
+  }
 
   return json({ ok: true, dia, tanda, piezas: piezas.length, autoEn, email: emailOk });
 }

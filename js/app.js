@@ -414,7 +414,7 @@
       </div>
       <div class="tp-ahora">
         <b class="tp-temp">${d.ahora.temp}°</b>
-        <p class="tp-txt"><b>${esc(txt || txtDia)}</b>De ${d.min}° a ${d.max}° en 12 horas</p>
+        <p class="tp-txt"><b>${esc(txt || txtDia)}</b>Máxima ${d.max}°, mínima ${d.min}°</p>
       </div>
       <ul class="tp-consejos">${consejos(d, l).map((t) => `<li>${esc(t)}</li>`).join('')}</ul>
     </section>`;

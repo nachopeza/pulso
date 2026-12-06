@@ -270,23 +270,6 @@
       <span class="ed-ronda">Próxima revisión ${/^\d/.test(sig) ? `a las ${sig}` : sig}</span>
     </p>`;
   }
-  // La portada por secciones: cuántas noticias hay en cada una y si alguna es nueva para ti.
-  // Cada casilla lleva a su sección. Primero las que más tienen.
-  function hoySeccionesHTML() {
-    const ns = estado.datos?.noticias || [];
-    if (estado.cat !== 'todo' || !ns.length) return '';
-    const filas = presentes().map((k) => {
-      const de = ns.filter((n) => cat(n) === k);
-      return { k, n: de.length, nuevas: de.some(esNueva) };
-    }).sort((a, b) => b.n - a.n);
-    return `<nav class="hoy-secciones" aria-label="Noticias por sección">
-      <h2>Por secciones</h2>
-      <ul>${filas.map((f) => `<li><button type="button" data-filtro="${f.k}" data-cat="${f.k}">
-        <b>${f.n}</b><span>${GIGANTE[f.k] || CATS[f.k]}</span>${f.nuevas ? '<i class="hs-nuevo" aria-label="con noticias nuevas"></i>' : ''}
-      </button></li>`).join('')}</ul>
-    </nav>`;
-  }
-
   // «3 noticias nuevas desde tu última visita»
   function nuevasTxt() {
     if (estado.cat !== 'todo') return '';
@@ -398,8 +381,8 @@
   }
 
   function flashHTML(lista) {
-    // Primera tarjeta: la fecha y cómo va el día (cuándo entró lo último y cuándo volvemos a mirar),
-    // lo que tienes que saber (el resumen del momento) y la portada por secciones, que lleva a cada una.
+    // Primera tarjeta: la fecha y cómo va el día (cuántas noticias van hoy y cuándo volvemos a mirar)
+    // y lo que tienes que saber (el resumen del momento).
     const portada = `<section class="slide" aria-label="Portada">
       <div class="carta portada">
         <div class="saludo">
@@ -408,7 +391,6 @@
         </div>
         ${citaHTML()}
         ${momentosHTML()}
-        ${hoySeccionesHTML()}
         <p class="pista">${ICONO_ABAJO}${lista.length ? `Desliza para ver ${lista.length} ${lista.length === 1 ? 'noticia' : 'noticias'}` : 'No hay noticias en esta sección'}</p>
       </div>
     </section>`;
@@ -1253,28 +1235,14 @@
     });
     // Portada: el resumen del momento quita puntos (del último al primero) hasta caber en su hueco,
     // para que nunca se monte sobre «Desliza para ver…»
-    // Portada: el resumen del momento se lleva el hueco que sobra. Si no le caben todos sus puntos,
-    // primero las secciones pasan a una sola fila; si aun así no caben, quita puntos del último al
-    // primero, para que nunca se monte sobre «Desliza para ver…»
-    main.querySelectorAll('.carta.portada').forEach((p) => {
-      const m = p.querySelector('.momentos');
-      const hs = p.querySelector('.hoy-secciones');
-      if (!m) return;
-      const encajar = () => {
-        const items = [...m.querySelectorAll('li')];
-        items.forEach((li) => { li.hidden = false; });
-        m.classList.remove('sin-lista');
-        for (let i = items.length - 1; i >= 0 && noCabe(m); i--) items[i].hidden = true;
-        if (noCabe(m)) m.classList.add('sin-lista');
-        return items.some((li) => li.hidden);
-      };
-      // Si falta sitio: secciones en dos filas como mucho, luego en una fila que se desliza
-      if (!hs) { encajar(); return; }
-      for (const paso of ['', 'seis', 'compacta']) {
-        hs.classList.remove('seis', 'compacta');
-        if (paso) hs.classList.add(paso);
-        if (!encajar() && !noCabe(p)) break;
-      }
+    // Portada: el resumen del momento quita puntos (del último al primero) hasta caber en su hueco,
+    // para que nunca se monte sobre «Desliza para ver…»
+    main.querySelectorAll('.carta.portada .momentos').forEach((m) => {
+      const items = [...m.querySelectorAll('li')];
+      items.forEach((li) => { li.hidden = false; });
+      m.classList.remove('sin-lista');
+      for (let i = items.length - 1; i >= 0 && noCabe(m); i--) items[i].hidden = true;
+      if (noCabe(m)) m.classList.add('sin-lista');
     });
     // Tarjeta del 29N antes del escrutinio: si no cabe, se quitan por orden cifras, agenda y últimas horas
     main.querySelectorAll('.carta.rc-flash .rc-previo').forEach((p) => {

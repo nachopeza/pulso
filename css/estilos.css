@@ -445,11 +445,11 @@ main.flash .slide { scroll-margin-top: var(--cab); }
 /* Portada y final del modo Flash: superficie neutra */
 .carta.portada, .carta.final { background: var(--sup); color: var(--tinta); }
 /* Portada Flash: fecha y estado del día → (cuenta atrás) → lo que tienes que saber, que se lleva el
-   hueco que sobre → la portada por secciones → «Desliza». En columna, sin rejilla fija, porque la
+   hueco que sobre → «Desliza». En columna, sin rejilla fija, porque la
    cuenta atrás aparece solo algunos días. */
 .carta.portada { display: flex; flex-direction: column; gap: 16px; }
-.carta.portada .momentos { flex: 0 1 auto; min-height: 0; overflow: hidden; }
-.carta.portada .hoy-secciones { margin-top: auto; }
+.carta.portada .momentos { flex: 1 1 auto; min-height: 0; overflow: hidden; }
+.carta.portada .momentos h2 { font-size: 20px; line-height: 1.15; }   /* que no lo agrande la regla de los titulares */
 .saludo { display: grid; gap: 8px; }
 /* Estado del día: lo nuevo para ti, cuándo entró lo último y cuándo volvemos a mirar */
 .estado-dia { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; font-size: 14px; font-weight: 600; color: var(--suave); line-height: 1.35; }
@@ -457,35 +457,6 @@ main.flash .slide { scroll-margin-top: var(--cab); }
 .estado-dia .ed-nuevas b { font-weight: 800; }
 .estado-dia .ed-vivo { display: inline-flex; align-items: center; gap: 7px; color: var(--tinta); }
 .estado-dia .ed-ronda { flex-basis: 100%; padding-left: 15px; font-weight: 550; }
-/* Por secciones: una casilla por sección con cuántas noticias tiene; lleva a la sección */
-.hoy-secciones { display: grid; gap: 10px; }
-.carta.portada .hoy-secciones h2 { font-size: 15px; font-weight: 750; font-stretch: 100%; line-height: 1.2; color: var(--suave); letter-spacing: -0.005em; }
-.carta.portada .momentos h2 { font-size: 20px; line-height: 1.15; }
-.hoy-secciones.seis li:nth-child(n+7) { display: none; }
-.hoy-secciones ul { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; }
-.hoy-secciones button {
-  position: relative; width: 100%; min-height: 56px; display: grid; align-content: center; gap: 1px;
-  padding: 8px 10px 8px 14px; text-align: left; font: inherit; cursor: pointer;
-  border: 1px solid var(--linea); border-radius: var(--r-m); background: var(--bg); color: var(--tinta);
-  transition: transform 0.25s var(--muelle), border-color 0.2s;
-}
-.hoy-secciones button::before { content: ""; position: absolute; left: 0; top: 10px; bottom: 10px; width: 4px; border-radius: 0 3px 3px 0; background: var(--c); }
-.hoy-secciones b { font-size: 22px; font-weight: 850; font-stretch: 115%; line-height: 1; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
-.hoy-secciones span { font-size: 13px; font-weight: 650; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.hoy-secciones .hs-nuevo { position: absolute; top: 9px; right: 9px; width: 8px; height: 8px; border-radius: 50%; background: var(--marca); box-shadow: 0 0 0 2px var(--bg); }
-@media (hover: hover) { .hoy-secciones button:hover { transform: translateY(-2px); border-color: var(--c); } }
-.hoy-secciones button:active { transform: scale(0.96); }
-/* Si la portada no cabe: las secciones en una sola fila que se desliza de lado */
-.hoy-secciones.compacta ul { display: flex; overflow-x: auto; scrollbar-width: none; margin-inline: calc(-1 * clamp(18px, 3.2vw, 32px)); padding-inline: clamp(18px, 3.2vw, 32px); }
-.hoy-secciones.compacta ul::-webkit-scrollbar { display: none; }
-.hoy-secciones.compacta li { flex: 0 0 auto; }
-.hoy-secciones.compacta button { min-height: 46px; grid-auto-flow: column; align-items: center; gap: 7px; padding-block: 6px; }
-.hoy-secciones.compacta b { font-size: 18px; }
-.activa .hoy-secciones li { animation: sube-txt 0.45s var(--salida) backwards; }
-.activa .hoy-secciones li:nth-child(2) { animation-delay: 0.04s; }
-.activa .hoy-secciones li:nth-child(3) { animation-delay: 0.08s; }
-.activa .hoy-secciones li:nth-child(4) { animation-delay: 0.12s; }
-.activa .hoy-secciones li:nth-child(n+5) { animation-delay: 0.16s; }
 .saludo h1 { font-weight: 850; font-stretch: var(--ancha); font-size: clamp(30px, 8.4vw, 44px); line-height: 1; letter-spacing: -0.035em; }
 .saludo h1::first-letter, .dia h1::first-letter { text-transform: uppercase; }
 .saludo p { color: var(--suave); }

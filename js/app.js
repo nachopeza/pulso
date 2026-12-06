@@ -94,6 +94,13 @@
   // Lo que se enseña junto a la sección: la hora de publicación o la de la última actualización
   const cuando = (n) => (n.actualizada ? `actualizada ${hace(n.actualizada)}` : hace(n.fecha));
   const hoyISO = () => new Date().toLocaleDateString('en-CA', { timeZone: ZONA }); // "2026-11-24"
+  // «Domingo,» y debajo «6 de diciembre» (portada Flash)
+  const fechaPortadaHTML = () => {
+    const d = new Date();
+    const dia = d.toLocaleDateString('es-ES', { weekday: 'long', timeZone: ZONA });
+    const resto = d.toLocaleDateString('es-ES', { day: 'numeric', month: 'long', timeZone: ZONA });
+    return `<span class="fp-dia">${esc(dia.charAt(0).toUpperCase() + dia.slice(1))},</span><span class="fp-fecha">${esc(resto)}</span>`;
+  };
   const fechaLarga = () => new Date().toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long', timeZone: ZONA }).replace(',', '');
   function momentoActual() {
     const h = Number(new Date().toLocaleString('en-GB', { hour: '2-digit', hour12: false, timeZone: ZONA }));
@@ -248,28 +255,165 @@
     if (estado.datos?.recuento?.activo && estado.cat === 'todo') return miniRecuentoHTML();
     return '';
   }
-  // Las rondas del redactor: desde las 7:15, cada 45 minutos, hasta las 23:45 (a las 6:30, la edición
-  // de la mañana). En cada una se mira la actualidad y se publica lo nuevo, si lo hay.
-  const RONDAS = Array.from({ length: 23 }, (_, i) => 7 * 60 + 15 + i * 45);   // minutos desde medianoche
-  function proximaRonda() {
-    const [h, m] = new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: ZONA }).split(':').map(Number);
-    const ya = h * 60 + m;
-    const sig = RONDAS.find((r) => r > ya);
-    const fmt = (min) => `${Math.floor(min / 60)}:${String(min % 60).padStart(2, '0')}`;
-    return sig ? fmt(sig) : 'mañana a las 6:30';
+  // ---------- El tiempo de hoy (portada) ----------
+  // El lector elige: «Usar mi ubicación» (el navegador le pide permiso) o una ciudad de la lista.
+  // Se guarda en su navegador (nunca en nuestro servidor) y /api/tiempo trae el pronóstico de
+  // las próximas 12 horas (MET Norway). Con eso se dan consejos útiles: paraguas, abrigo, calor,
+  // viento… y a qué hora anochece.
+  const CIUDADES = [
+    ['A Coruña', 43.362, -8.411], ['Albacete', 38.994, -1.858], ['Alicante', 38.345, -0.481], ['Almería', 36.834, -2.464],
+    ['Ávila', 40.656, -4.700], ['Badajoz', 38.879, -6.970], ['Barcelona', 41.385, 2.173], ['Bilbao', 43.263, -2.935],
+    ['Burgos', 42.344, -3.697], ['Cáceres', 39.475, -6.372], ['Cádiz', 36.527, -6.289], ['Castellón', 39.986, -0.051],
+    ['Ceuta', 35.889, -5.321], ['Ciudad Real', 38.985, -3.927], ['Córdoba', 37.888, -4.779], ['Cuenca', 40.070, -2.137],
+    ['Gijón', 43.532, -5.661], ['Girona', 41.979, 2.821], ['Granada', 37.177, -3.599], ['Guadalajara', 40.633, -3.167],
+    ['Huelva', 37.261, -6.945], ['Huesca', 42.136, -0.409], ['Jaén', 37.779, -3.785], ['Las Palmas de Gran Canaria', 28.124, -15.430],
+    ['León', 42.599, -5.567], ['Lleida', 41.618, 0.620], ['Logroño', 42.465, -2.445], ['Lugo', 43.012, -7.556],
+    ['Madrid', 40.417, -3.704], ['Málaga', 36.721, -4.421], ['Melilla', 35.292, -2.938], ['Murcia', 37.992, -1.130],
+    ['Ourense', 42.336, -7.864], ['Oviedo', 43.361, -5.849], ['Palencia', 42.010, -4.533], ['Palma', 39.570, 2.650],
+    ['Pamplona', 42.812, -1.645], ['Pontevedra', 42.431, -8.644], ['Salamanca', 40.970, -5.663], ['San Sebastián', 43.318, -1.981],
+    ['Santa Cruz de Tenerife', 28.464, -16.251], ['Santander', 43.462, -3.810], ['Segovia', 40.948, -4.118], ['Sevilla', 37.389, -5.984],
+    ['Soria', 41.764, -2.465], ['Tarragona', 41.119, 1.245], ['Teruel', 40.344, -1.106], ['Toledo', 39.863, -4.027],
+    ['Valencia', 39.470, -0.376], ['Valladolid', 41.652, -4.725], ['Vigo', 42.240, -8.720], ['Vitoria-Gasteiz', 42.847, -2.672],
+    ['Zamora', 41.503, -5.745], ['Zaragoza', 41.649, -0.889]
+  ];
+  const tiempo = {
+    lugar: (() => { try { return JSON.parse(leer('pulso-lugar')); } catch (e) { return null; } })(),
+    datos: null, cuando: 0, estado: 'nada'          // nada | cargando | listo | error | sin-permiso
+  };
+  try {
+    const t = JSON.parse(leer('pulso-tiempo'));
+    if (t && tiempo.lugar && t.lat === tiempo.lugar.lat && t.lon === tiempo.lugar.lon) Object.assign(tiempo, { datos: t.datos, cuando: t.cuando, estado: 'listo' });
+  } catch (e) { /* sin tiempo guardado */ }
+
+  // La ciudad de la lista más cercana a un punto (para poner nombre a «mi ubicación»)
+  function cercana(lat, lon) {
+    const km = ([, a, b]) => Math.hypot((a - lat) * 111, (b - lon) * 111 * Math.cos(lat * Math.PI / 180));
+    const c = CIUDADES.reduce((m, x) => (km(x) < km(m) ? x : m));
+    return km(c) < 45 ? c[0] : null;
   }
-  // Bajo la fecha: lo nuevo desde tu última visita (si hay) y cómo va el día, con su punto «en vivo»
-  function estadoDiaHTML() {
-    // (cuándo entró lo último ya lo dice la cabecera: aquí, cuántas van hoy y cuándo volvemos a mirar)
-    const sig = proximaRonda();
-    const hoy = (estado.datos?.noticias || []).filter((n) =>
-      new Date(n.actualizada || n.fecha).toLocaleDateString('en-CA', { timeZone: ZONA }) === hoyISO()).length;
-    return `<p class="estado-dia">
-      ${nuevasTxt() ? `<span class="ed-nuevas">${nuevasTxt()}</span>` : ''}
-      <span class="ed-vivo"><span class="vivo" aria-hidden="true"></span>${hoy ? `${hoy} ${hoy === 1 ? 'noticia' : 'noticias'} hoy` : 'Al día'}</span>
-      <span class="ed-ronda">Próxima revisión ${/^\d/.test(sig) ? `a las ${sig}` : sig}</span>
-    </p>`;
+  function ponerLugar(l) {
+    tiempo.lugar = l; escribir('pulso-lugar', JSON.stringify(l));
+    tiempo.datos = null; tiempo.cuando = 0;
+    pedirTiempo();
   }
+  async function pedirTiempo() {
+    const l = tiempo.lugar;
+    if (!l) return;
+    tiempo.estado = 'cargando'; repintarTiempo();
+    try {
+      const r = await fetch(`/api/tiempo?lat=${l.lat}&lon=${l.lon}`);
+      const d = await r.json();
+      if (!r.ok || d.error) throw new Error(d.error);
+      Object.assign(tiempo, { datos: d, cuando: Date.now(), estado: 'listo' });
+      escribir('pulso-tiempo', JSON.stringify({ lat: l.lat, lon: l.lon, datos: d, cuando: tiempo.cuando }));
+    } catch (e) {
+      tiempo.estado = tiempo.datos ? 'listo' : 'error';
+    }
+    repintarTiempo();
+  }
+  function usarUbicacion() {
+    if (!navigator.geolocation) { tiempo.estado = 'sin-permiso'; repintarTiempo(); return; }
+    tiempo.estado = 'cargando'; repintarTiempo();
+    navigator.geolocation.getCurrentPosition((pos) => {
+      // Solo con 1 decimal (unos 10 km): basta para el tiempo y no dice dónde vives
+      const lat = Math.round(pos.coords.latitude * 10) / 10, lon = Math.round(pos.coords.longitude * 10) / 10;
+      ponerLugar({ tipo: 'gps', nombre: cercana(lat, lon) || 'Tu zona', lat, lon });
+    }, () => { tiempo.estado = 'sin-permiso'; repintarTiempo(); }, { timeout: 12000, maximumAge: 30 * 60 * 1000 });
+  }
+  function repintarTiempo() {
+    document.querySelectorAll('[data-tiempo]').forEach((el) => { el.outerHTML = tiempoHTML(); });
+    if (estado.modo === 'flash') ajustarCartas();
+  }
+
+  // Cielo de MET Norway → icono y palabras
+  function cielo(code) {
+    const c = String(code || '').replace(/_(day|night|polartwilight)$/, '');
+    const noche = /_night$/.test(code || '');
+    if (/thunder/.test(c)) return ['⛈️', 'Tormentas'];
+    if (/snow/.test(c)) return ['🌨️', 'Nieve'];
+    if (/sleet/.test(c)) return ['🌨️', 'Aguanieve'];
+    if (/heavyrain/.test(c)) return ['🌧️', 'Lluvia fuerte'];
+    if (/lightrain/.test(c)) return ['🌦️', 'Lluvia débil'];
+    if (/rain/.test(c)) return ['🌧️', /showers/.test(c) ? 'Chubascos' : 'Lluvia'];
+    if (/fog/.test(c)) return ['🌫️', 'Niebla'];
+    if (c === 'cloudy') return ['☁️', 'Nublado'];
+    if (c === 'partlycloudy') return [noche ? '☁️' : '⛅', 'Intervalos de nubes'];
+    if (c === 'fair') return [noche ? '🌙' : '🌤️', 'Poco nuboso'];
+    if (c === 'clearsky') return [noche ? '🌙' : '☀️', 'Despejado'];
+    return ['🌡️', ''];
+  }
+  // Salida y puesta del sol (ecuación clásica; error de un par de minutos, de sobra para esto)
+  function sol(lat, lon, dia = new Date()) {
+    const r = Math.PI / 180;
+    const J = Math.floor(Date.UTC(dia.getUTCFullYear(), dia.getUTCMonth(), dia.getUTCDate()) / 864e5 + 2440587.5);
+    const n = J - 2451545 + 0.0008;
+    const Js = n - lon / 360;
+    const M = (357.5291 + 0.98560028 * Js) % 360;
+    const C = 1.9148 * Math.sin(M * r) + 0.02 * Math.sin(2 * M * r) + 0.0003 * Math.sin(3 * M * r);
+    const L = (M + C + 180 + 102.9372) % 360;
+    const Jt = 2451545 + Js + 0.0053 * Math.sin(M * r) - 0.0069 * Math.sin(2 * L * r);
+    const dec = Math.asin(Math.sin(L * r) * Math.sin(23.4397 * r));
+    const w = Math.acos((Math.sin(-0.833 * r) - Math.sin(lat * r) * Math.sin(dec)) / (Math.cos(lat * r) * Math.cos(dec))) / r;
+    const aFecha = (j) => new Date((j - 2440587.5) * 864e5);
+    return { sale: aFecha(Jt - w / 360), pone: aFecha(Jt + w / 360) };
+  }
+  // Los consejos del día: lo que de verdad cambia lo que haces (dos como mucho) y la luz que queda
+  function consejos(d, l) {
+    const c = [];
+    if (d.lluvia?.ya) c.push(['☔', d.lluvia.tormenta ? 'Hay tormenta ahora: mejor a cubierto.' : 'Está lloviendo: paraguas a mano.']);
+    else if (d.lluvia) c.push(['☂️', d.lluvia.tormenta ? `Tormentas hacia las ${d.lluvia.desde}: atento al cielo.` : `Lloverá hacia las ${d.lluvia.desde}: coge paraguas.`]);
+    if (d.nieve) c.push(['❄️', 'Puede nevar: cuidado si vas en coche.']);
+    if (d.min <= 2) c.push(['🧣', `Mucho frío: bajará a ${d.min}°.`]);
+    else if (d.max <= 10) c.push(['🧥', `Abrígate: no pasará de ${d.max}°.`]);
+    if (d.max >= 32) c.push(['🥵', `Calor fuerte, hasta ${d.max}°: agua y sombra.`]);
+    if (d.viento >= 40) c.push(['💨', `Viento fuerte, hasta ${d.viento} km/h.`]);
+    if (!c.length && /clearsky|fair/.test(d.cielo) && d.max >= 14 && d.max <= 30) c.push(['😎', 'Buen día para salir.']);
+    if (!c.length) c.push(['👌', 'Tiempo tranquilo: sin sorpresas.']);
+    const s = sol(l.lat, l.lon), ahora = Date.now();
+    const hl = (t) => t.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', timeZone: ZONA });
+    const luz = ahora < s.pone.getTime()
+      ? ['🌇', `Anochece a las ${hl(s.pone)}`]
+      : ['🌅', `Mañana amanece a las ${hl(sol(l.lat, l.lon, new Date(ahora + 864e5)).sale)}`];
+    return [...c.slice(0, 2), luz];
+  }
+  // El selector de lugar (lista del sistema: en el móvil sale su rueda nativa)
+  const selectorLugar = (etiqueta) => `<select data-tiempo-ciudad aria-label="${esc(etiqueta)}">
+      <option value="" selected disabled>${esc(etiqueta)}</option>
+      <option value="gps">📍 Usar mi ubicación</option>
+      ${CIUDADES.map(([n]) => `<option value="${esc(n)}">${esc(n)}</option>`).join('')}
+    </select>`;
+  function tiempoHTML() {
+    const l = tiempo.lugar, d = tiempo.datos;
+    // Pasada media hora, se pide otra vez (sin parpadeo: se sigue viendo lo que había)
+    if (l && tiempo.estado !== 'cargando' && Date.now() - tiempo.cuando > 30 * 60 * 1000 && !tiempoHTML.pidiendo) {
+      tiempoHTML.pidiendo = true; setTimeout(() => { tiempoHTML.pidiendo = false; pedirTiempo(); }, 0);
+    }
+    if (!l || tiempo.estado === 'sin-permiso' || (tiempo.estado === 'error' && !d)) {
+      const msg = tiempo.estado === 'sin-permiso' ? 'No hemos podido saber dónde estás. Elige tu ciudad:'
+        : tiempo.estado === 'error' ? 'El tiempo no ha cargado. Prueba otra vez:' : '';
+      return `<section class="tiempo tp-pregunta" data-tiempo aria-label="El tiempo de hoy">
+        <p class="tp-preg"><b>¿Paraguas o gafas de sol?</b>${msg ? ` ${esc(msg)}` : ' Mira el tiempo de hoy donde estás.'}</p>
+        <div class="tp-botones">
+          <button type="button" class="tp-btn principal" data-tiempo-gps>📍 Usar mi ubicación</button>
+          <label class="tp-btn">Elegir ciudad${selectorLugar('Elegir ciudad')}</label>
+        </div>
+      </section>`;
+    }
+    if (!d) return `<section class="tiempo tp-cargando" data-tiempo aria-label="El tiempo de hoy" aria-busy="true"><p>Mirando el cielo de ${esc(l.nombre)}…</p></section>`;
+    const [ico, txt] = cielo(d.ahora.cielo);
+    const [, txtDia] = cielo(d.cielo);
+    return `<section class="tiempo" data-tiempo aria-label="El tiempo de hoy en ${esc(l.nombre)}">
+      <div class="tp-fila">
+        <span class="tp-ico" aria-hidden="true">${ico}</span>
+        <b class="tp-temp">${d.ahora.temp}°</b>
+        <span class="tp-txt"><b>${esc(txt || txtDia)}</b><span>De ${d.min}° a ${d.max}° en 12 horas</span></span>
+        <label class="tp-lugar">${l.tipo === 'gps' ? '<span aria-hidden="true">📍</span>' : ''}<span class="tp-nombre">${esc(l.nombre)}</span>${selectorLugar('Cambiar de sitio')}</label>
+      </div>
+      <ul class="tp-consejos">${consejos(d, l).map(([i, t]) => `<li><span aria-hidden="true">${i}</span>${esc(t)}</li>`).join('')}</ul>
+      <p class="tp-fuente">Pronóstico: ${esc(d.fuente || 'MET Norway')}</p>
+    </section>`;
+  }
+
   // «3 noticias nuevas desde tu última visita»
   function nuevasTxt() {
     if (estado.cat !== 'todo') return '';
@@ -381,14 +525,14 @@
   }
 
   function flashHTML(lista) {
-    // Primera tarjeta: la fecha y cómo va el día (cuántas noticias van hoy y cuándo volvemos a mirar)
-    // y lo que tienes que saber (el resumen del momento).
+    // Primera tarjeta: el día («Domingo, / 6 de diciembre»), el tiempo que va a hacer donde estás
+    // (con consejos: paraguas, abrigo…) y lo que tienes que saber (el resumen del momento).
     const portada = `<section class="slide" aria-label="Portada">
       <div class="carta portada">
         <div class="saludo">
-          <h1>${esc(fechaLarga())}</h1>
-          ${estadoDiaHTML()}
+          <h1>${fechaPortadaHTML()}</h1>
         </div>
+        ${tiempoHTML()}
         ${citaHTML()}
         ${momentosHTML()}
         <p class="pista">${ICONO_ABAJO}${lista.length ? `Desliza para ver ${lista.length} ${lista.length === 1 ? 'noticia' : 'noticias'}` : 'No hay noticias en esta sección'}</p>
@@ -1705,6 +1849,15 @@
 
   // ---------- 9. Eventos (uno solo para toda la página) ----------
 
+  // El selector de ciudad del tiempo
+  document.addEventListener('change', (e) => {
+    const s = e.target.closest('[data-tiempo-ciudad]');
+    if (!s) return;
+    if (s.value === 'gps') return usarUbicacion();
+    const c = CIUDADES.find(([n]) => n === s.value);
+    if (c) ponerLugar({ tipo: 'ciudad', nombre: c[0], lat: c[1], lon: c[2] });
+  });
+
   document.addEventListener('click', (e) => {
     const t = e.target.closest('button, a');
     if (!t) return;
@@ -1718,7 +1871,9 @@
       return;
     }
 
-    if ('irRecuento' in d) {
+    if ('tiempoGps' in d) {
+      usarUbicacion();
+    } else if ('irRecuento' in d) {
       abrir(RESULTADOS);
     } else if ('pacto' in d) {
       if (estado.pacto.has(d.pacto)) estado.pacto.delete(d.pacto); else estado.pacto.add(d.pacto);

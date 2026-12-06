@@ -248,6 +248,45 @@
     if (estado.datos?.recuento?.activo && estado.cat === 'todo') return miniRecuentoHTML();
     return '';
   }
+  // Las rondas del redactor: desde las 7:15, cada 45 minutos, hasta las 23:45 (a las 6:30, la edición
+  // de la mañana). En cada una se mira la actualidad y se publica lo nuevo, si lo hay.
+  const RONDAS = Array.from({ length: 23 }, (_, i) => 7 * 60 + 15 + i * 45);   // minutos desde medianoche
+  function proximaRonda() {
+    const [h, m] = new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: ZONA }).split(':').map(Number);
+    const ya = h * 60 + m;
+    const sig = RONDAS.find((r) => r > ya);
+    const fmt = (min) => `${Math.floor(min / 60)}:${String(min % 60).padStart(2, '0')}`;
+    return sig ? fmt(sig) : 'mañana a las 6:30';
+  }
+  // Bajo la fecha: lo nuevo desde tu última visita (si hay) y cómo va el día, con su punto «en vivo»
+  function estadoDiaHTML() {
+    // (cuándo entró lo último ya lo dice la cabecera: aquí, cuántas van hoy y cuándo volvemos a mirar)
+    const sig = proximaRonda();
+    const hoy = (estado.datos?.noticias || []).filter((n) =>
+      new Date(n.actualizada || n.fecha).toLocaleDateString('en-CA', { timeZone: ZONA }) === hoyISO()).length;
+    return `<p class="estado-dia">
+      ${nuevasTxt() ? `<span class="ed-nuevas">${nuevasTxt()}</span>` : ''}
+      <span class="ed-vivo"><span class="vivo" aria-hidden="true"></span>${hoy ? `${hoy} ${hoy === 1 ? 'noticia' : 'noticias'} hoy` : 'Al día'}</span>
+      <span class="ed-ronda">Próxima revisión ${/^\d/.test(sig) ? `a las ${sig}` : sig}</span>
+    </p>`;
+  }
+  // La portada por secciones: cuántas noticias hay en cada una y si alguna es nueva para ti.
+  // Cada casilla lleva a su sección. Primero las que más tienen.
+  function hoySeccionesHTML() {
+    const ns = estado.datos?.noticias || [];
+    if (estado.cat !== 'todo' || !ns.length) return '';
+    const filas = presentes().map((k) => {
+      const de = ns.filter((n) => cat(n) === k);
+      return { k, n: de.length, nuevas: de.some(esNueva) };
+    }).sort((a, b) => b.n - a.n);
+    return `<nav class="hoy-secciones" aria-label="Noticias por sección">
+      <h2>Por secciones</h2>
+      <ul>${filas.map((f) => `<li><button type="button" data-filtro="${f.k}" data-cat="${f.k}">
+        <b>${f.n}</b><span>${GIGANTE[f.k] || CATS[f.k]}</span>${f.nuevas ? '<i class="hs-nuevo" aria-label="con noticias nuevas"></i>' : ''}
+      </button></li>`).join('')}</ul>
+    </nav>`;
+  }
+
   // «3 noticias nuevas desde tu última visita»
   function nuevasTxt() {
     if (estado.cat !== 'todo') return '';
@@ -277,7 +316,8 @@
         <h2>${esc(m?.titulo || 'Lo que tienes que saber')}</h2>
         <div class="tabs" role="tablist" aria-label="Momentos del día">${tabs}</div>
       </div>
-      ${puntos ? `<ul>${puntos}</ul>` : '<p class="vacio-txt" style="padding:0">Todavía no hay resumen para este momento.</p>'}
+      ${puntos ? `<ul>${puntos}</ul>` : `<ul>${(estado.datos?.noticias || []).slice(0, 3).map((n) =>
+        `<li><button type="button" data-ir="${esc(n.id)}" data-cat="${cat(n)}">${esc(n.titular)}</button></li>`).join('')}</ul>`}
     </div>`;
   }
 
@@ -358,14 +398,17 @@
   }
 
   function flashHTML(lista) {
+    // Primera tarjeta: la fecha y cómo va el día (cuándo entró lo último y cuándo volvemos a mirar),
+    // lo que tienes que saber (el resumen del momento) y la portada por secciones, que lleva a cada una.
     const portada = `<section class="slide" aria-label="Portada">
       <div class="carta portada">
         <div class="saludo">
           <h1>${esc(fechaLarga())}</h1>
-          <p>${nuevasTxt() || 'Lo importante de hoy, en corto y con fuentes.'}</p>
+          ${estadoDiaHTML()}
         </div>
         ${citaHTML()}
         ${momentosHTML()}
+        ${hoySeccionesHTML()}
         <p class="pista">${ICONO_ABAJO}${lista.length ? `Desliza para ver ${lista.length} ${lista.length === 1 ? 'noticia' : 'noticias'}` : 'No hay noticias en esta sección'}</p>
       </div>
     </section>`;
@@ -1210,12 +1253,28 @@
     });
     // Portada: el resumen del momento quita puntos (del último al primero) hasta caber en su hueco,
     // para que nunca se monte sobre «Desliza para ver…»
-    main.querySelectorAll('.carta.portada .momentos').forEach((m) => {
-      const items = [...m.querySelectorAll('li')];
-      items.forEach((li) => { li.hidden = false; });
-      m.classList.remove('sin-lista');
-      for (let i = items.length - 1; i >= 0 && noCabe(m); i--) items[i].hidden = true;
-      if (noCabe(m)) m.classList.add('sin-lista');
+    // Portada: el resumen del momento se lleva el hueco que sobra. Si no le caben todos sus puntos,
+    // primero las secciones pasan a una sola fila; si aun así no caben, quita puntos del último al
+    // primero, para que nunca se monte sobre «Desliza para ver…»
+    main.querySelectorAll('.carta.portada').forEach((p) => {
+      const m = p.querySelector('.momentos');
+      const hs = p.querySelector('.hoy-secciones');
+      if (!m) return;
+      const encajar = () => {
+        const items = [...m.querySelectorAll('li')];
+        items.forEach((li) => { li.hidden = false; });
+        m.classList.remove('sin-lista');
+        for (let i = items.length - 1; i >= 0 && noCabe(m); i--) items[i].hidden = true;
+        if (noCabe(m)) m.classList.add('sin-lista');
+        return items.some((li) => li.hidden);
+      };
+      // Si falta sitio: secciones en dos filas como mucho, luego en una fila que se desliza
+      if (!hs) { encajar(); return; }
+      for (const paso of ['', 'seis', 'compacta']) {
+        hs.classList.remove('seis', 'compacta');
+        if (paso) hs.classList.add(paso);
+        if (!encajar() && !noCabe(p)) break;
+      }
     });
     // Tarjeta del 29N antes del escrutinio: si no cabe, se quitan por orden cifras, agenda y últimas horas
     main.querySelectorAll('.carta.rc-flash .rc-previo').forEach((p) => {
@@ -1314,8 +1373,9 @@
   // Cambiar de pestaña de momento sin repintar todo (así no se pierde la posición)
   function pintarMomentos() {
     document.querySelectorAll('.momentos').forEach((el) => { el.outerHTML = momentosHTML(); });
-    document.querySelectorAll('.momentos').forEach((el) => el.classList.add('aparece'));
+    // Primero se encaja y después se anima: mientras suben, los puntos parecen más altos de lo que son
     if (estado.modo === 'flash') ajustarCartas();
+    document.querySelectorAll('.momentos').forEach((el) => el.classList.add('aparece'));
   }
 
   // ---------- 6. El logo interactivo ----------
@@ -1806,7 +1866,13 @@
     for (const url of ['/api/noticias', 'data/noticias.json']) {
       try {
         const r = await fetch(url, { cache: 'no-store' });
-        if (r.ok && (r.headers.get('Content-Type') || '').includes('json')) return await r.json();
+        if (r.ok && (r.headers.get('Content-Type') || '').includes('json')) {
+          const d = await r.json();
+          // Los resultados del 29N se retiraron el 6 de diciembre: aunque el servidor aún los mande
+          // (bloque «Recuento» encendido en el panel), la web ya no los enseña en ningún sitio.
+          d.recuento = null;
+          return d;
+        }
       } catch (e) { /* probamos la siguiente */ }
     }
     throw new Error('No hay noticias');

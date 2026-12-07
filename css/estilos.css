@@ -408,7 +408,9 @@ main.flash .slide { scroll-margin-top: var(--cab); }
 .gigante.oculta { visibility: hidden; }
 
 .foto { align-self: stretch; margin: 0; display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: 6px; }
-.foto img { width: 100%; height: 100%; object-fit: cover; border-radius: var(--r-m); }
+/* Al recortar, el foco va un poco por encima del centro (al 40 %), donde suelen estar las caras.
+   Si la noticia trae imagen.posicion, manda esa (va en línea en la etiqueta) */
+.foto img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 40%; border-radius: var(--r-m); }
 .foto figcaption { font-size: 13px; opacity: 0.8; }
 .foto figcaption a { color: inherit; text-underline-offset: 2px; }
 /* En Flash la foto ocupa todo el hueco y el crédito va encima, en una etiqueta de cristal.
@@ -639,8 +641,8 @@ main.flash .slide { scroll-margin-top: var(--cab); }
 /* Con foto: miniatura cuadrada a la derecha, a la altura del titular */
 .item.con-foto { grid-template-columns: minmax(0, 1fr) 92px; column-gap: 16px; }
 .item.con-foto > :not(.item-foto) { grid-column: 1; }
-.item-foto { grid-column: 2; grid-row: 1 / span 3; align-self: start; aspect-ratio: 1; border-radius: var(--r-s); overflow: hidden; background: var(--sup-2); }
-.item-foto img { width: 100%; height: 100%; object-fit: cover; transition: scale 0.5s var(--salida); }
+.item-foto { position: relative; grid-column: 2; grid-row: 1 / span 3; align-self: start; aspect-ratio: 1; border-radius: var(--r-s); overflow: hidden; background: var(--sup-2); }
+.item-foto img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 40%; transition: scale 0.5s var(--salida); }
 @media (hover: hover) { .item:hover .item-foto img { scale: 1.06; } }
 @media (max-width: 400px) { .item.con-foto { grid-template-columns: minmax(0, 1fr) 76px; column-gap: 12px; } }
 .item-entr { font-size: 15px; line-height: 1.45; max-height: 2.9em; color: var(--suave); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
@@ -689,9 +691,11 @@ main.flash .slide { scroll-margin-top: var(--cab); }
 .tapa .marco { overflow: hidden; display: flex; align-items: flex-end; min-height: 0; }
 .tapa .gigante { -webkit-text-stroke-width: 1.5px; transition: translate 0.6s var(--muelle); }
 @media (hover: hover) { .tarjeta:hover .gigante { translate: 4% 0; } }
-/* Con foto, la tapa es la foto a sangre (sin el margen de color) */
-.tarjeta .tapa:has(> img) { padding: 0; }
-.tapa > img { width: 100%; height: 100%; object-fit: cover; transition: scale 0.6s var(--salida); }
+/* Con foto, la tapa es la foto a sangre (sin el margen de color) y en 16:9: en una tira de 124 px
+   un retrato vertical solo enseñaba el pelo */
+.tarjeta .tapa:has(> img) { padding: 0; position: relative; }
+.tarjeta:not(.destacada) .tapa:has(> img) { height: auto; aspect-ratio: 16 / 9; }
+.tapa > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 40%; transition: scale 0.6s var(--salida); }
 @media (hover: hover) { .tarjeta:hover .tapa > img { scale: 1.04; } }
 
 .txt { padding: 16px 20px 20px; display: grid; gap: 10px; align-content: start; }
@@ -1083,6 +1087,7 @@ body { top: 0 !important; }
   .dia > div + div { border-left: 0; border-top: 1px solid var(--linea); }
   .destacada { grid-column: auto; grid-template-columns: none; grid-template-rows: auto 1fr; }
   .destacada .tapa { min-height: 0; height: 160px; padding: 16px 18px 0; }
+  .destacada .tapa:has(> img) { height: auto; aspect-ratio: 16 / 9; padding: 0; }
   .destacada .txt { padding: 18px 20px 22px; }
   .pie { grid-template-columns: minmax(0, 1fr); }
   .apertura, .bloque-cuerpo { grid-template-columns: minmax(0, 1fr); }

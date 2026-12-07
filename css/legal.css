@@ -166,7 +166,7 @@ a:focus-visible { outline: 3px solid var(--marca); outline-offset: 2px; border-r
 .art h1 { font-size: clamp(30px, 6.4vw, 46px); }
 .entradilla { font-size: 20px; line-height: 1.5; font-weight: 500; margin: 0 0 22px; }
 .art-foto { margin: 0 0 22px; }
-.art-foto img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 12px; background: var(--sup); }
+.art-foto img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; object-position: 50% 40%; border-radius: 12px; background: var(--sup); }
 .art-foto figcaption { font-size: 13px; color: var(--suave); margin-top: 6px; }
 .art-foto figcaption a { color: inherit; }
 .puntos { list-style: none; padding: 0; }

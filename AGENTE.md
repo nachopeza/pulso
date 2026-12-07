@@ -22,6 +22,7 @@ Mira la hora con `TZ=Europe/Madrid date`: antes de las 7:00 es `manana`; a parti
 
 - **Primero mira qué hay publicado** (`curl -s https://pulso.com.es/api/noticias`) y no repitas nada.
 - **Empieza por los temas del día**: la destacada y las noticias de importancia 4 y 5 de la mañana. ¿Hay novedades? Luego, el resto de secciones.
+- **Mira las tendencias** de lo que se busca y se comenta en España: Google Trends (`https://trends.google.es/trending?geo=ES&hours=4`) y lo más leído de dos medios generalistas. Si algo es tendencia entre gente joven (un lanzamiento, un tema viral, un partido, un concierto, una polémica en redes) y hay al menos 2 medios que lo cuentan, es candidato a noticia. Una tendencia sin fuentes no se publica.
 - **Si no ha pasado nada que merezca contarse, no envíes nada** y termina diciendo «Ronda sin novedades». Es mejor no publicar que rellenar.
 - Las rondas **se publican sin que nadie las revise**: cada dato, con su fuente, y en caso de duda no se publica.
 - **Varía las secciones a lo largo del día**: no todo es política. Repasa Sociedad, Ciencia y salud, Mundo, Economía, Tecnología, Clima, Cultura y Deportes (resultados de partidos, estrenos, datos del INE, avisos de AEMET…).
@@ -39,11 +40,12 @@ Así la portada nunca se queda con todo «de esta mañana»: lo que pasa a lo la
    - Agendas de EFE en Infobae: «Temas del día de EFE España» y «Hoy será noticia» (busca la del día).
    - Medios de distinta línea editorial (por ejemplo: El País, El Mundo, elDiario.es, El Español, ABC, La Vanguardia, Público, 20minutos, RTVE).
    - Fuentes oficiales: BOE, ministerios, AEMET, INE, UEFA, organismos europeos.
+   - **Tendencias**: Google Trends España (`https://trends.google.es/trending?geo=ES`) para saber de qué se habla hoy. Al menos una o dos noticias de la mañana deberían salir de ahí, si hay fuentes.
 3. **Prepara las noticias**:
    - **Mañana:** 16 repartidas por **todas** las secciones que tengan algo (mínimo 7 secciones distintas). Marca con `"propuesta": true` las **12** que se publican. Las otras 4 llevan `"propuesta": false`: se quedan en borrador por si una ronda las necesita más tarde.
    - **Ronda:** solo lo que haya **cambiado o sido noticia desde la última vez**, de 1 a 3 noticias, todas propuestas. Si no hay nada, no envíes (ver arriba).
    - A cada una ponle una **importancia** del 1 al 5 (ver abajo): decide el orden de la portada.
-   - Comprueba cada dato en al menos una fuente fiable. Si dos fuentes no coinciden, cuenta solo lo que coincide o dilo.
+   - **Contrasta cada noticia con al menos 2 medios distintos** (dos webs diferentes; una fuente oficial cuenta como una). El servidor rechaza las que traigan un solo medio: si solo lo cuenta uno, no se publica. Si dos fuentes no coinciden, cuenta solo lo que coincide o dilo. No basta con reescribir un artículo: el titular, la entradilla y los puntos son nuestros.
 4. **Escribe cada noticia** con las reglas de abajo.
 5. **Si algo publicado ha cambiado**, por ejemplo un partido que era previa y ya tiene resultado, escribe una noticia **nueva con otro `id`** (por ejemplo `real-madrid-psv-resultado`) y pon el `id` antiguo en `"sustituye"`. La nueva sale con la etiqueta «actualizada», sube en portada y la vieja se retira a la vez. Pon en `retirar` las noticias que ya no tengan sentido en portada. Las de más de 48 horas salen solas, salvo las guías fijadas. Retirar solo las saca de la portada: siguen en la hemeroteca (/hemeroteca) y en su enlace (/noticia/<id>), y la vieja enlaza a la actualizada.
 6. **Marca una sola noticia con `"destacado": true`**: la más importante del día, y tiene que ser una de las propuestas. En las rondas, solo si hay algo más importante que la destacada de la mañana.
@@ -88,7 +90,7 @@ Así la portada nunca se queda con todo «de esta mañana»: lo que pasa a lo la
 | `entradilla` | Una o dos frases con lo esencial. |
 | `puntos` | **2 o 3** frases cortas con los datos clave (en Flash no cabe más). |
 | `porque` | «Por qué te importa»: una frase que conecte con la vida de alguien de 16 a 30 años. |
-| `fuentes` | Siempre al menos una, con `medio` y `url` a la información original. |
+| `fuentes` | **Al menos 2, de medios distintos**, con `medio` y `url` a la información original (el servidor rechaza la noticia con una sola). |
 | `titulares` | «Cómo lo titulan»: titulares **literales** de otros medios, con su nombre y enlace. Mejor si son de líneas editoriales distintas. Puede ir vacío. |
 | `imagen` | `null` o una foto con licencia libre (ver abajo). |
 | `montaje` | Opcional. Si no hay foto buena y la noticia lo merece: la idea de montaje en una frase. No se ve en la web. |

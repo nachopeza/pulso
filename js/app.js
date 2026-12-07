@@ -196,6 +196,8 @@
   const chips = $('#chips');
   const ficha = $('#ficha');
   const fichaCuerpo = $('#ficha-cuerpo');
+  // En el móvil la ficha es una hoja que sube desde abajo (el mismo corte que en estilos.css)
+  const hojaMovil = matchMedia('(max-width: 600px)');
   const menu = $('#menu');
   const aviso = $('#aviso');
 
@@ -1824,11 +1826,29 @@
   // El buscador filtra mientras escribes
   menu.addEventListener('input', (e) => { if (e.target.id === 'buscar') buscarNoticias(e.target.value); });
   // Cerrar la ficha con su animación de salida (baja y se desvanece)
-  function cerrarFicha() {
+  // «velocidad» (px/ms) llega cuando se cierra arrastrando con el dedo: la hoja sigue el impulso del gesto
+  function cerrarFicha(velocidad = 0) {
     if (!ficha.open || ficha.classList.contains('saliendo')) return;
-    if (pocoMovimiento) { ficha.close(); return; }
+    const fin = () => {
+      ficha.classList.remove('saliendo', 'soltada');
+      ficha.style.translate = ''; ficha.style.transition = ''; document.documentElement.style.removeProperty('--tirado');
+      ficha.close();
+    };
+    if (pocoMovimiento) { fin(); return; }
+    if (ficha.style.translate && hojaMovil.matches) {
+      // Viene de un arrastre: sigue bajando desde donde la soltaste, más deprisa cuanto más fuerte el tirón
+      const y = parseFloat(ficha.style.translate.split(' ')[1]) || 0;
+      const resto = Math.max(ficha.offsetHeight - y, 0);
+      const ms = Math.round(Math.min(Math.max(resto / Math.max(velocidad, 1.2), 160), 340));
+      ficha.classList.add('saliendo', 'soltada');
+      ficha.style.transition = `translate ${ms}ms cubic-bezier(.2, .75, .35, 1)`;
+      ficha.style.translate = '0 100%';
+      document.documentElement.style.setProperty('--tirado', '1');
+      setTimeout(fin, ms);
+      return;
+    }
     ficha.classList.add('saliendo');
-    setTimeout(() => { ficha.classList.remove('saliendo'); ficha.style.translate = ''; ficha.close(); }, 250);
+    setTimeout(fin, 250);
   }
   // Cerrar el menú con su animación de salida
   function cerrarMenu() {
@@ -1846,11 +1866,18 @@
 
   // Deslizar con el dedo para cerrar: el menú hacia la izquierda, la ficha (en el móvil) hacia abajo.
   // El panel sigue al dedo; si lo sueltas lejos o con impulso se cierra, si no vuelve a su sitio.
-  function arrastrable(panel, eje, cerrar, zona) {
-    let x0 = null; let y0 = 0; let d = 0; let t0 = 0; let decidido = false;
+  // Velocidad del final del gesto (px/ms), con las posiciones de los últimos ~100 ms: lo que cuenta es el tirón
+  // al soltar, no la media de todo el gesto (si no, un arranque lento seguido de un golpe fuerte no cierra).
+  function velocidadFinal(muestras) {
+    const b = muestras[muestras.length - 1];
+    const a = muestras.find((m) => b.t - m.t <= 100) || muestras[0];
+    return (b.v - a.v) / Math.max(b.t - a.t, 1);
+  }
+  function arrastrable(panel, eje, cerrar) {
+    let x0 = null; let y0 = 0; let d = 0; let decidido = false; let muestras = [];
     panel.addEventListener('pointerdown', (e) => {
-      if (e.pointerType === 'mouse' || (zona && !e.target.closest(zona))) return;
-      x0 = e.clientX; y0 = e.clientY; d = 0; t0 = performance.now(); decidido = false;
+      if (e.pointerType === 'mouse') return;
+      x0 = e.clientX; y0 = e.clientY; d = 0; decidido = false; muestras = [{ v: 0, t: e.timeStamp }];
     });
     panel.addEventListener('pointermove', (e) => {
       if (x0 === null) return;
@@ -1864,23 +1891,74 @@
         if (!enSuEje) { x0 = null; return; }
         decidido = true;
       }
-      d = eje === 'x' ? Math.min(0, dx) : Math.max(0, dy);
+      // Hacia fuera sigue al dedo; hacia dentro ofrece resistencia, como en iOS
+      const mov = eje === 'x' ? -dx : dy;
+      d = mov >= 0 ? mov : -Math.sqrt(-mov) * 2;
+      muestras.push({ v: mov, t: e.timeStamp });
+      if (muestras.length > 12) muestras.shift();
       panel.style.transition = 'none';
-      panel.style.translate = eje === 'x' ? `${d}px 0` : `0 ${d}px`;
+      panel.style.translate = eje === 'x' ? `${-d}px 0` : `0 ${d}px`;
     });
     const soltar = () => {
       if (x0 === null) return;
       x0 = null;
       panel.style.transition = '';
-      const velocidad = Math.abs(d) / Math.max(performance.now() - t0, 1);   // px por ms
-      if (Math.abs(d) > 90 || (Math.abs(d) > 20 && velocidad > 0.5)) cerrar();
+      if (!decidido) return;
+      const v = velocidadFinal(muestras);
+      if (d > 90 || (d > 12 && v > 0.4)) cerrar();
       else panel.style.translate = '';
     };
     panel.addEventListener('pointerup', soltar);
     panel.addEventListener('pointercancel', soltar);
   }
   arrastrable(menu, 'x', () => cerrarMenu());
-  arrastrable(ficha, 'y', () => cerrarFicha(), '.f-tapa');
+
+  // La ficha en el móvil es una hoja como las de iOS: se baja con el dedo desde la barra de arriba o desde
+  // cualquier punto si el texto ya está arriba del todo. Sigue al dedo, el fondo se aclara a la vez y, al
+  // soltar, un tirón rápido basta para cerrarla; si no, vuelve a su sitio. Hacia arriba ofrece resistencia.
+  // Va con eventos táctiles (no «pointer») porque hay que decidir en el primer movimiento si es arrastre o
+  // scroll: después, Safari ya no deja frenar el scroll.
+  (function hojaArrastrable(hoja) {
+    let y0 = null; let x0 = 0; let d = 0; let arrastrando = false; let muestras = [];
+    hoja.addEventListener('touchstart', (e) => {
+      y0 = null;
+      if (!hojaMovil.matches || e.touches.length > 1 || hoja.classList.contains('saliendo')) return;
+      if (e.target.closest('input, textarea, select, [data-sin-arrastre]')) return;
+      if (!e.target.closest('.f-tapa') && hoja.scrollTop > 0) return;
+      const t = e.touches[0];
+      y0 = t.clientY; x0 = t.clientX; d = 0; arrastrando = false;
+      muestras = [{ v: 0, t: e.timeStamp }];
+    }, { passive: true });
+    hoja.addEventListener('touchmove', (e) => {
+      if (y0 === null) return;
+      const t = e.touches[0];
+      const dy = t.clientY - y0;
+      const dx = t.clientX - x0;
+      if (!arrastrando) {
+        // Primer movimiento: hacia abajo y más vertical que horizontal → arrastre; si no, scroll normal
+        if (dy <= 0 || Math.abs(dx) > Math.abs(dy)) { y0 = null; return; }
+        arrastrando = true;
+        hoja.classList.add('arrastrada');
+      }
+      e.preventDefault();
+      d = dy >= 0 ? dy : -Math.sqrt(-dy) * 2;
+      hoja.style.translate = `0 ${d}px`;
+      document.documentElement.style.setProperty('--tirado', Math.min(Math.max(d, 0) / hoja.offsetHeight, 1).toFixed(3));
+      muestras.push({ v: dy, t: e.timeStamp });
+      if (muestras.length > 12) muestras.shift();
+    }, { passive: false });
+    const soltar = () => {
+      if (y0 === null) return;
+      y0 = null;
+      if (!arrastrando) return;
+      hoja.classList.remove('arrastrada');
+      const v = velocidadFinal(muestras);
+      if (d > hoja.offsetHeight * 0.3 || (d > 12 && v > 0.4)) cerrarFicha(v);
+      else { hoja.style.translate = ''; document.documentElement.style.removeProperty('--tirado'); }
+    };
+    hoja.addEventListener('touchend', soltar);
+    hoja.addEventListener('touchcancel', soltar);
+  })(ficha);
 
   // ¿El lector está usando el teclado? (para decidir si mostramos el anillo de foco al abrir paneles)
   let conTeclado = false;
@@ -2546,7 +2624,7 @@
           : 'Guarda noticias en todos tus dispositivos y lee sin límite. Te mandamos un código al email y listo.'}</p>
         <form id="form-cuenta" class="form-cuenta" data-volver="${esc(volver || '')}" data-modo="${entrar ? 'entrar' : 'crear'}" novalidate>
           <label for="cuenta-email">Tu email</label>
-          <input type="email" id="cuenta-email" autocomplete="email" inputmode="email" required placeholder="tu@email.com" value="${esc(leer('pulso-ultimo-email') || '')}">
+          <input type="email" id="cuenta-email" name="email" autocomplete="email" inputmode="email" spellcheck="false" autocapitalize="off" required placeholder="tu@email.com" value="${esc(leer('pulso-ultimo-email') || '')}">
           ${entrar ? '' : `<label class="casilla"><input type="checkbox" id="cuenta-acepto" required>
             <span>Tengo 14 años o más y acepto la <a href="privacidad.html" target="_blank" rel="noopener">política de privacidad</a>.</span></label>`}
           <button type="submit" class="btn lleno">Mandarme el código</button>

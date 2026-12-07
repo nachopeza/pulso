@@ -872,7 +872,13 @@ main.flash .slide { scroll-margin-top: var(--cab); }
   color: var(--tinta);
   overflow: auto;
 }
-#ficha::backdrop { background: rgb(0 0 0 / 0.55); }
+#ficha::backdrop { background: rgb(0 0 0 / 0.55); opacity: calc(1 - var(--tirado, 0)); transition: opacity 0.4s var(--nativa); }
+/* Mientras el dedo la arrastra, la hoja y el fondo siguen al dedo sin retraso */
+#ficha.arrastrada, #ficha.arrastrada::backdrop { transition: none; }
+#ficha.arrastrada { user-select: none; -webkit-user-select: none; }
+/* Soltada con impulso: baja desde donde estaba (la animación de salida normal no se aplica) */
+#ficha.soltada { animation: none; }
+#ficha.soltada::backdrop { animation: none; transition: opacity 0.25s ease-out; }
 #ficha { transition: translate 0.4s var(--nativa); }
 #ficha[open] { animation: sube 0.5s var(--nativa); }
 #ficha[open]::backdrop { animation: aparece-fondo 0.4s ease-out; }
@@ -1091,12 +1097,22 @@ body { top: 0 !important; }
 }
 @media (max-width: 600px) {
   /* En el móvil la ficha es una hoja que sube desde abajo */
-  #ficha { width: 100%; margin: auto 0 0; max-height: 92svh; border-radius: var(--r-l) var(--r-l) 0 0; }
+  #ficha { width: 100%; margin: auto 0 0; max-height: 92svh; border-radius: var(--r-l) var(--r-l) 0 0; overscroll-behavior-y: contain; }
   #ficha[open] { animation-name: sube-hoja; }
   #ficha.saliendo { animation-name: baja-hoja; }
   .f-tapa { touch-action: none; padding-top: 18px; }
   .f-tapa::before { content: ""; position: absolute; top: 7px; left: 50%; width: 40px; height: 4px; margin-left: -20px; border-radius: 4px; background: rgb(0 0 0 / 0.28); }
   .f-txt { padding-inline: 18px; }
+  /* Como en iOS: con la hoja abierta, la página de detrás se encoge un poco y se queda al fondo.
+     --tirado (0 a 1) lo pone app.js mientras bajas la hoja con el dedo: la página vuelve a la vez. */
+  body:has(#ficha[open]) { background: #000; }
+  .top, main { transition: scale 0.5s var(--nativa), border-radius 0.5s var(--nativa); }
+  body:has(#ficha[open]) :is(.top, main) { transform-origin: 50% 0; }
+  body:has(#ficha[open]) main { background: var(--bg); }
+  body:has(#ficha[open]:not(.saliendo)) :is(.top, main) { scale: calc(0.94 + 0.06 * var(--tirado, 0)); }
+  body:has(#ficha[open]:not(.saliendo)) main { border-radius: 14px; }
+  body:has(#ficha[open]:not(.saliendo)) .top { border-radius: 14px 14px 0 0; }
+  body:has(#ficha.arrastrada) :is(.top, main) { transition: none; }
 }
 @media (max-width: 380px) {
   .logo { font-size: 23px; }
@@ -1128,6 +1144,8 @@ body { top: 0 !important; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
   .cinta-pista { overflow-x: auto; }
+  /* Sin el encogido de la página detrás de la ficha */
+  body:has(#ficha[open]) :is(.top, main) { scale: none !important; border-radius: 0 !important; }
 }
 
 /* ---------- 14. Cuenta de lector y límite de lectura ---------- */
@@ -1218,7 +1236,12 @@ body { top: 0 !important; }
 .f-txt .acciones { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .f-txt .acciones .btn { justify-content: center; padding: 0 10px; min-width: 0; }
 .f-txt .acciones .btn span { overflow: hidden; text-overflow: ellipsis; }
-@media (max-width: 380px) { .f-txt .acciones .btn svg { display: none; } }
+/* En el móvil no caben icono y texto en fila («Come…», «Comp…»): icono arriba y texto debajo, como los
+   botones de acción de iOS. Así se leen enteros en cualquier ancho. */
+@media (max-width: 600px) {
+  .f-txt .acciones .btn { flex-direction: column; gap: 3px; min-height: 60px; padding: 8px 4px; border-radius: 16px; font-size: 13.5px; line-height: 1.2; }
+  .f-txt .acciones .btn span { overflow: visible; white-space: nowrap; }
+}
 
 /* Abierta como app desde la pantalla de inicio: la barra de la hora va del color de la cabecera
    (theme-color). El cristal se hace un poco más denso para que no se note el corte entre los dos. */

@@ -18,6 +18,15 @@ import {
 } from '../../../servidor/comun.js';
 import { avisarNoticias } from '../../../servidor/avisos.js';
 
+// Cuántas webs distintas hay entre las fuentes (www.elpais.com y elpais.com cuentan como una)
+function medioDistintos(fuentes) {
+  const webs = new Set();
+  for (const f of fuentes || []) {
+    try { webs.add(new URL(f.url).hostname.toLowerCase().replace(/^(www|m|amp)\./, '')); } catch { /* enlace roto: no cuenta */ }
+  }
+  return webs.size;
+}
+
 export async function onRequestPost({ request, env, waitUntil }) {
   const clave = (request.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '');
   if (!env.AGENTE_KEY || !clave || !(await igualesSeguro(clave, env.AGENTE_KEY))) return fallo('Clave del agente no válida.', 401);
@@ -51,6 +60,10 @@ export async function onRequestPost({ request, env, waitUntil }) {
     if (previa && !(previa.edicion === edicion && !previa.revisada)) errores.push(`${id}: ya existe una noticia con ese id; usa otro`);
     const { datos, errores: e } = limpiarNoticia(n);
     e.forEach((x) => errores.push(`${id}: ${x}`));
+    // Nadie revisa lo que publica el agente: cada noticia, contrastada con al menos 2 medios distintos
+    // (dos webs diferentes). Con una sola fuente no se publica.
+    const medios = medioDistintos(datos.fuentes);
+    if (n.propuesta && medios < 2) errores.push(`${id}: contrasta con al menos 2 medios distintos (ahora ${medios}). Si solo lo cuenta uno, no se publica.`);
     const imp = n.importancia === undefined ? 3 : Number(n.importancia);
     if (!(Number.isInteger(imp) && imp >= 1 && imp <= 5)) errores.push(`${id}: la importancia va de 1 a 5`);
     let sustituye = null;

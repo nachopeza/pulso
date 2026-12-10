@@ -1743,4 +1743,4 @@ a.btn { text-decoration: none; }
 /* En la última tarjeta de Flash: integrado en la tarjeta */
 .bo-flash { padding-top: 6px; border-top: 1px solid var(--linea); }
 .bo-flash h3 { font-size: 20px; }
-.final .bo-form .btn.lleno { color: var(--bg); }
+.bo-flash .btn.lleno { background: var(--marca); color: var(--oscuro); border-color: var(--marca); }

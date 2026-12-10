@@ -172,6 +172,10 @@
   const ICONO_CUENTA = svg('<circle cx="12" cy="8.5" r="4"/><path d="M4.5 20.5c1.2-3.8 4.2-5.6 7.5-5.6s6.3 1.8 7.5 5.6"/>');
   const ICONO_COMENTAR = svg('<path d="M4 5.5h16v10.5h-9.5L6 20v-4H4z"/>');
   const ICONO_COMPARTIR = svg('<path d="M12 3v12M7 8l5-5 5 5M5 13v6.5h14V13"/>');
+  // Historia: un móvil en vertical con una estrella (para subirla a Instagram, TikTok o WhatsApp)
+  const ICONO_HISTORIA = svg('<rect x="6" y="2.5" width="12" height="19" rx="3"/><path d="M12 8.5l1.1 2.3 2.4.3-1.8 1.6.5 2.4-2.2-1.2-2.2 1.2.5-2.4-1.8-1.6 2.4-.3z"/>');
+  const PUEDE_HABLAR = (() => { try { return 'speechSynthesis' in window && 'SpeechSynthesisUtterance' in window; } catch (e) { return false; } })();
+  const ICONO_ESCUCHAR = svg('<path d="M4 9.5h4l5-4v13l-5-4H4z"/><path d="M16.5 9a4.5 4.5 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11"/>');
   const ICONO_FUENTES = svg('<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>');
   const ICONO_COMPARA = svg('<path d="M4 6h16M4 12h10M4 18h13"/>');
 
@@ -449,6 +453,7 @@
     return `<div class="momentos">
       <div class="momentos-cab">
         <h2>${esc(m?.titulo || 'Lo que tienes que saber')}</h2>
+        ${PUEDE_HABLAR ? `<button type="button" class="escuchar" data-escuchar="momento" aria-pressed="false">${ICONO_ESCUCHAR}<span>Escuchar</span></button>` : ''}
         <div class="tabs" role="tablist" aria-label="Momentos del día">${tabs}</div>
       </div>
       ${puntos ? `<ul>${puntos}</ul>` : `<ul>${(estado.datos?.noticias || []).slice(0, 3).map((n) =>
@@ -532,6 +537,50 @@
     </section>`;
   }
 
+  // ---------- «El pulso de la mañana»: el boletín por email ----------
+  // Un formulario corto (email + casilla de edad y privacidad). Al apuntarse llega un email para
+  // confirmar; después, cada mañana hacia las 7:00, las claves del día. En este navegador se recuerda
+  // que ya te apuntaste para no volver a pedirlo.
+  function boletinFormHTML(donde) {
+    const yo = leer('pulso-boletin');
+    if (yo === 'si') return '';
+    if (yo === 'pendiente') return `<section class="boletin bo-${donde}" aria-label="El pulso de la mañana"><p class="bo-ok"><b>Revisa tu correo.</b> Te hemos mandado un enlace para confirmar «El pulso de la mañana».</p></section>`;
+    const idc = `bo-acepto-${donde}`;
+    return `<section class="boletin bo-${donde}" aria-labelledby="bo-t-${donde}">
+      <h3 id="bo-t-${donde}">${donde === 'flash' ? '¿Mañana te lo mandamos?' : 'El pulso de la mañana'}</h3>
+      <p>Cada día a las 7:00, lo que tienes que saber, en tu email. Gratis, en un minuto, y te das de baja en un clic.</p>
+      <form class="bo-form" data-boletin novalidate>
+        <label class="bo-email"><span class="oculto">Tu email</span><input type="email" name="email" autocomplete="email" inputmode="email" placeholder="tu@email.com" required></label>
+        <button type="submit" class="btn lleno">Apúntame</button>
+        <label class="bo-acepto" for="${idc}"><input type="checkbox" id="${idc}" name="acepto" required><span>Tengo 14 años o más y acepto la <a href="privacidad.html" target="_blank" rel="noopener">política de privacidad</a>.</span></label>
+        <p class="bo-error" role="alert" hidden></p>
+      </form>
+    </section>`;
+  }
+  async function apuntarBoletin(form) {
+    const email = form.email.value.trim();
+    const err = form.querySelector('.bo-error');
+    const fallo = (t) => { err.textContent = t; err.hidden = false; };
+    if (!/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(email)) return fallo('Ese email no parece correcto.');
+    if (!form.acepto.checked) return fallo('Marca la casilla para seguir.');
+    const b = form.querySelector('button'); b.disabled = true; err.hidden = true;
+    try {
+      const r = await fetch('/api/boletin', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, acepto: true }) });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d.error || 'No se ha podido apuntar. Inténtalo de nuevo.');
+      escribir('pulso-boletin', 'pendiente');
+      document.querySelectorAll('.boletin').forEach((s) => { s.outerHTML = boletinFormHTML(s.classList.contains('bo-flash') ? 'flash' : 'lista'); });
+    } catch (e) { fallo(e.message); b.disabled = false; }
+  }
+  // Vuelta desde el email de confirmación (?boletin=ok)
+  (() => {
+    const q = new URLSearchParams(location.search).get('boletin');
+    if (!q) return;
+    if (q === 'ok') escribir('pulso-boletin', 'si');
+    setTimeout(() => avisar(q === 'ok' ? 'Listo: mañana a las 7:00 te llega el primero' : 'Ese enlace ya no vale. Apúntate otra vez.'), 600);
+    try { history.replaceState(null, '', location.pathname + location.hash); } catch (e) { /* nada */ }
+  })();
+
   // ---------- «A fondo»: el artículo de interés del día ----------
   // Una tarjeta del color de su sección con la etiqueta «A fondo»; el artículo se lee en su página.
   const articuloAF = () => (estado.datos?.articulos || [])[0] || null;
@@ -596,7 +645,7 @@
         <h2>Ya estás al día.</h2>
         <div style="display:grid;gap:14px;align-content:start">
           <p class="resumen">Has repasado ${lista.length} ${lista.length === 1 ? 'noticia' : 'noticias'}. Seguimos la actualidad durante todo el día y añadimos noticias cada hora.</p>
-          <p class="como">${COMO_TRABAJAMOS}</p>
+          ${boletinFormHTML('flash') || `<p class="como">${COMO_TRABAJAMOS}</p>`}
         </div>
         <div class="acciones"><button type="button" class="btn" data-arriba>Volver al principio</button></div>
       </div>
@@ -1099,6 +1148,7 @@
       ${cintaHTML()}
       ${apertura ? `<div class="apertura">${tarjetaHTML(apertura, true)}${rioHTML()}</div>` : ''}
       ${afondoListaHTML()}
+      ${boletinFormHTML('lista')}
       ${html}
       ${bloques.length < 2 ? publiHTML('portada') : ''}
       ${breves.length ? `<section class="bloque breves" aria-labelledby="b-breves">
@@ -1163,6 +1213,8 @@
           ${botonComentar(n)}
           ${botonGuardar(n)}
           ${botonCompartir(n)}
+          <button type="button" class="btn" data-historia="${esc(n.id)}">${ICONO_HISTORIA}<span>Historia</span></button>
+          ${PUEDE_HABLAR && !bloqueada(n) ? `<button type="button" class="btn" data-escuchar="${esc(n.id)}" aria-pressed="false">${ICONO_ESCUCHAR}<span>Escuchar</span></button>` : ''}
         </div>
         ${bloqueada(n) ? '' : `<section class="comentarios" id="comentarios" data-noticia="${esc(n.id)}" aria-labelledby="com-titulo">
           <h3 id="com-titulo">Comentarios</h3>
@@ -1299,10 +1351,11 @@
       pastilla.removeAttribute('aria-label');
     } else if (vivo) {
       // Tocarla lleva a la portada y busca noticias nuevas
-      pastilla.innerHTML = vivo;
+      // El nombre accesible empieza por lo que se ve (lo pide WCAG 2.5.3) y añade qué hace
+      pastilla.innerHTML = `${vivo}<span class="oculto">. Buscar novedades</span>`;
       delete pastilla.dataset.filtro;
       pastilla.dataset.alDia = '';
-      pastilla.setAttribute('aria-label', `Última noticia ${haceCorto(ultimaNoticia())}. Buscar novedades`);
+      pastilla.removeAttribute('aria-label');
     }
     $('#top-fecha').innerHTML = fechaHTML();
     $('#btn-flash').setAttribute('aria-pressed', estado.modo === 'flash');
@@ -1790,7 +1843,8 @@
     const n = buscar(id);
     if (!n) return;
     medir('compartir', id);
-    const url = `${location.href.split('#')[0]}#${id}`;
+    // /n/<id>: la tarjeta del enlace en WhatsApp, X o Bluesky sale con el titular y la foto de la noticia
+    const url = `${location.origin}/n/${encodeURIComponent(id)}`;
     // En el móvil abre el menú nativo de compartir (WhatsApp, Instagram…)
     if (navigator.share) {
       try { await navigator.share({ title: n.titular, text: n.titular, url }); return; }
@@ -1800,6 +1854,123 @@
     try { await navigator.clipboard.writeText(url); avisar('Enlace copiado'); }
     catch (e) { avisar('No se ha podido copiar. Copia la dirección del navegador.'); }
   }
+
+  // «Historia»: una imagen vertical 1080×1920 de la noticia, con la identidad de pulso, para subirla
+  // a Instagram, TikTok o el estado de WhatsApp. Se dibuja aquí mismo (canvas): no sale nada del móvil
+  // hasta que el lector elige dónde compartirla.
+  async function compartirHistoria(id, boton) {
+    const n = buscar(id);
+    if (!n) return;
+    medir('compartir', id);
+    if (boton) boton.disabled = true;
+    try {
+      await document.fonts.load('850 100px Archivo').catch(() => {});
+      const c = cat(n);
+      const prueba = document.createElement('i'); prueba.dataset.cat = c; document.body.appendChild(prueba);
+      const color = getComputedStyle(prueba).getPropertyValue('--c').trim() || '#FFD400'; prueba.remove();
+      const W = 1080, H = 1920, M = 96;
+      const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+      const x = cv.getContext('2d');
+      x.fillStyle = color; x.fillRect(0, 0, W, H);
+      const fuente = (peso, px) => `${peso} ${px}px Archivo, system-ui, sans-serif`;
+      if ('fontStretch' in x) x.fontStretch = 'expanded';
+      // Marca arriba: «pulso» con su punto amarillo sobre una pastilla oscura
+      x.fillStyle = '#141414'; redondo(x, M, 200, 330, 110, 30); x.fill();
+      x.font = fuente(900, 72); x.fillStyle = '#f3f3f0'; x.textBaseline = 'middle'; x.fillText('pulso', M + 36, 258);
+      const anchoMarca = x.measureText('pulso').width;
+      x.fillStyle = '#FFD400'; x.beginPath(); x.arc(M + 36 + anchoMarca + 16, 280, 12, 0, 7); x.fill();
+      // Sección
+      x.font = fuente(800, 40); const sec = CATS[c] || '';
+      const anchoSec = x.measureText(sec).width + 48;
+      x.fillStyle = '#141414'; redondo(x, M, 380, anchoSec, 70, 14); x.fill();
+      x.fillStyle = color; x.fillText(sec, M + 24, 417);
+      // Titular grande y entradilla
+      x.fillStyle = '#141414'; x.textBaseline = 'alphabetic';
+      let px = 104, lineas;
+      do { x.font = fuente(900, px); lineas = partir(x, n.titular, W - 2 * M); px -= 6; } while (lineas.length > 7 && px > 60);
+      let y = 580; const alto = px * 1.06;
+      for (const l of lineas) { y += alto; x.fillText(l, M, y); }
+      if (n.entradilla) {
+        x.font = fuente(500, 42); y += 60;
+        for (const l of partir(x, n.entradilla, W - 2 * M).slice(0, 6)) { y += 58; x.fillText(l, M, y); }
+      }
+      // Pie: dónde leerla entera
+      // (por encima de los 300 px de abajo, donde Instagram pone la barra de responder)
+      x.fillStyle = '#141414'; redondo(x, M, H - 480, W - 2 * M, 190, 40); x.fill();
+      x.fillStyle = '#f3f3f0'; x.font = fuente(800, 46); x.fillText('Léela entera, con fuentes, en', M + 48, H - 395);
+      x.fillStyle = '#FFD400'; x.font = fuente(900, 58); x.fillText('pulso.com.es', M + 48, H - 325);
+      const blob = await new Promise((ok) => cv.toBlob(ok, 'image/png'));
+      const archivo = new File([blob], `pulso-${id}.png`, { type: 'image/png' });
+      if (navigator.canShare && navigator.canShare({ files: [archivo] })) {
+        try { await navigator.share({ files: [archivo], title: n.titular, text: `${n.titular} ${location.origin}/n/${id}` }); }
+        catch (e) { if (e.name !== 'AbortError') throw e; }
+      } else {
+        const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = archivo.name;
+        document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+        avisar('Imagen descargada: súbela a tu historia');
+      }
+    } catch (e) {
+      avisar('No se ha podido crear la imagen. Prueba otra vez.');
+    } finally { if (boton) boton.disabled = false; }
+  }
+  function redondo(x, l, t, w, h, r) {
+    x.beginPath(); x.moveTo(l + r, t); x.arcTo(l + w, t, l + w, t + h, r); x.arcTo(l + w, t + h, l, t + h, r);
+    x.arcTo(l, t + h, l, t, r); x.arcTo(l, t, l + w, t, r); x.closePath();
+  }
+  function partir(x, texto, ancho) {
+    const lineas = []; let l = '';
+    for (const p of String(texto).split(/\s+/)) {
+      const prueba = l ? `${l} ${p}` : p;
+      if (x.measureText(prueba).width > ancho && l) { lineas.push(l); l = p; } else l = prueba;
+    }
+    if (l) lineas.push(l);
+    return lineas;
+  }
+
+  // «Escuchar»: el navegador lee en voz alta el resumen del momento o una noticia (Web Speech, sin
+  // enviar nada a ningún servidor). Útil para ir en el bus, con las manos ocupadas o con poca vista.
+  let hablando = null;
+  function pararVoz() {
+    try { speechSynthesis.cancel(); } catch (e) { /* nada */ }
+    hablando = null;
+    document.querySelectorAll('[data-escuchar][aria-pressed=true]').forEach((b) => {
+      b.setAttribute('aria-pressed', 'false'); b.querySelector('span').textContent = 'Escuchar';
+    });
+  }
+  function vozEspanola() {
+    const voces = speechSynthesis.getVoices();
+    return voces.find((v) => v.lang === 'es-ES' && /natural|premium|enhanced|google/i.test(v.name))
+      || voces.find((v) => v.lang === 'es-ES') || voces.find((v) => /^es/.test(v.lang)) || null;
+  }
+  function escuchar(que, boton) {
+    if (hablando === que) { pararVoz(); return; }
+    pararVoz();
+    let partes;
+    if (que === 'momento') {
+      const m = estado.datos?.momentos?.[estado.momento];
+      const puntos = (m?.puntos || []).map((p) => p.texto);
+      const lista = puntos.length ? puntos : (estado.datos?.noticias || []).slice(0, 3).map((n) => n.titular);
+      partes = [`${m?.titulo || 'Lo que tienes que saber'}.`, ...lista, 'Esto es pulso. Ahora el que sabe eres tú.'];
+    } else {
+      const n = buscar(que);
+      if (!n) return;
+      partes = [n.titular + '.', n.entradilla, ...(n.puntos || []).map((p) => (typeof p === 'string' ? p : p.texto)),
+        n.porque ? `Por qué te importa: ${n.porque}` : ''];
+      medir('lectura', n.id);
+    }
+    const voz = vozEspanola();
+    hablando = que;
+    boton?.setAttribute('aria-pressed', 'true');
+    const et = boton?.querySelector('span'); if (et) et.textContent = 'Parar';
+    partes.filter(Boolean).forEach((t, i, todas) => {
+      const u = new SpeechSynthesisUtterance(String(t).replace(/\s+/g, ' '));
+      u.lang = 'es-ES'; if (voz) u.voice = voz; u.rate = 1.04;
+      if (i === todas.length - 1) u.onend = () => { if (hablando === que) pararVoz(); };
+      speechSynthesis.speak(u);
+    });
+  }
+  // Si se cierra la ficha o se cambia de página, se calla
+  addEventListener('pagehide', pararVoz);
 
   let temporizador;
   function avisar(texto, accion) {
@@ -1829,6 +2000,7 @@
   // «velocidad» (px/ms) llega cuando se cierra arrastrando con el dedo: la hoja sigue el impulso del gesto
   function cerrarFicha(velocidad = 0) {
     if (!ficha.open || ficha.classList.contains('saliendo')) return;
+    if (hablando && hablando !== 'momento') pararVoz();
     const fin = () => {
       ficha.classList.remove('saliendo', 'soltada');
       ficha.style.translate = ''; ficha.style.transition = ''; document.documentElement.style.removeProperty('--tirado');
@@ -1971,6 +2143,14 @@
 
   // ---------- 9. Eventos (uno solo para toda la página) ----------
 
+  // El formulario del boletín
+  document.addEventListener('submit', (e) => {
+    const f = e.target.closest('[data-boletin]');
+    if (!f) return;
+    e.preventDefault();
+    apuntarBoletin(f);
+  });
+
   // El selector de ciudad del tiempo
   document.addEventListener('change', (e) => {
     const s = e.target.closest('[data-tiempo-ciudad]');
@@ -2064,6 +2244,10 @@
       guardar(d.guardar, t);
     } else if (d.compartir) {
       compartir(d.compartir);
+    } else if (d.escuchar) {
+      escuchar(d.escuchar, t);
+    } else if (d.historia) {
+      compartirHistoria(d.historia, t);
     } else if ('cerrar' in d) {
       cerrarFicha();
     } else if ('arriba' in d) {

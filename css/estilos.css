@@ -523,6 +523,14 @@ main.flash .slide { scroll-margin-top: var(--cab); }
 .momentos { display: grid; gap: 10px; align-content: start; }
 .momentos-cab { display: flex; justify-content: space-between; align-items: center; gap: 10px 12px; flex-wrap: wrap; }
 .momentos h2 { font-size: 20px; font-weight: 800; font-stretch: 112%; letter-spacing: -0.02em; }
+/* Escuchar el resumen en voz alta: una pastilla pequeña junto al título */
+.escuchar { display: inline-flex; align-items: center; gap: 6px; min-height: 38px; padding: 0 14px 0 11px; margin-right: auto;
+  border: 1.5px solid var(--linea-2, var(--linea)); border-radius: 999px; background: none; color: inherit; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
+.escuchar svg { width: 18px; height: 18px; }
+.escuchar[aria-pressed=true], .acciones [data-escuchar][aria-pressed=true] { background: var(--tinta); color: var(--bg); border-color: var(--tinta); }
+.escuchar[aria-pressed=true] svg { animation: latido-voz 1s ease-in-out infinite; }
+@keyframes latido-voz { 50% { transform: scale(1.15); } }
+@media (prefers-reduced-motion: reduce) { .escuchar[aria-pressed=true] svg { animation: none; } }
 .tabs { display: flex; gap: 2px; background: var(--sup-2); border-radius: 999px; padding: 3px; }
 .tabs button { border: 0; background: none; min-height: 38px; padding: 0 13px; border-radius: 999px; font-size: 14px; font-weight: 650; color: var(--suave); cursor: pointer; }
 .tabs button[aria-selected=true] { background: var(--tinta); color: var(--bg); }
@@ -1713,3 +1721,26 @@ a.btn { text-decoration: none; }
 .af-item p { font-size: 14.5px; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .af-item:hover h3 { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; }
 .af-item:focus-visible { outline: 3px solid var(--tinta); outline-offset: 3px; }
+
+/* ---------- El pulso de la mañana (boletín por email) ---------- */
+.boletin { display: grid; gap: 10px; }
+.boletin h3 { font-weight: 850; font-stretch: var(--ancha); letter-spacing: -0.025em; font-size: 22px; line-height: 1.05; }
+.boletin p { font-size: 15px; line-height: 1.4; }
+.bo-form { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: center; max-width: 560px; }
+.bo-email input { width: 100%; min-height: 48px; padding: 0 16px; border-radius: 999px; border: 1.5px solid var(--linea); background: var(--bg); color: var(--tinta); font: inherit; font-size: 16px; }
+.bo-email input:focus-visible { outline: 2px solid var(--tinta); outline-offset: 2px; }
+.bo-form .btn { min-height: 48px; }
+.bo-acepto { grid-column: 1 / -1; display: flex; gap: 8px; align-items: flex-start; font-size: 13px; line-height: 1.35; color: var(--suave); }
+.bo-acepto input { width: 18px; height: 18px; margin-top: 1px; accent-color: var(--tinta); flex: none; }
+.bo-acepto a { color: inherit; }
+.bo-error { grid-column: 1 / -1; font-size: 13.5px; font-weight: 650; color: #d6455b; }
+.bo-ok { font-size: 15px; }
+/* En la lista: un bloque amarillo de marca, como la tarjeta del tiempo antes de elegir sitio */
+.bo-lista { background: var(--marca); color: var(--oscuro); border-radius: var(--r-m); padding: 20px 22px; margin: 8px 0 20px; }
+.bo-lista .bo-email input { background: #fff; border-color: transparent; color: #141414; }
+.bo-lista .bo-acepto, .bo-lista .bo-error { color: #3a3b40; }
+.bo-lista .btn.lleno { background: var(--oscuro); color: var(--marca); }
+/* En la última tarjeta de Flash: integrado en la tarjeta */
+.bo-flash { padding-top: 6px; border-top: 1px solid var(--linea); }
+.bo-flash h3 { font-size: 20px; }
+.final .bo-form .btn.lleno { color: var(--bg); }

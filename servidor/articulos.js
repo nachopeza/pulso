@@ -16,11 +16,12 @@ export const TABLA_ARTICULOS = `CREATE TABLE IF NOT EXISTS articulos (
   retirado INTEGER
 )`;
 
-let lista = false;
+// Una vez por base de datos (en cada servidor de Cloudflare, la primera petición la crea si falta)
+const hechas = new WeakSet();
 export async function asegurarArticulos(env) {
-  if (lista) return;
+  if (hechas.has(env.DB)) return;
   await env.DB.prepare(TABLA_ARTICULOS).run();
-  lista = true;
+  hechas.add(env.DB);
 }
 
 const texto = (v, max) => (typeof v === 'string' ? v.trim().replace(/\s+/g, ' ').slice(0, max) : '');

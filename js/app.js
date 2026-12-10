@@ -775,6 +775,39 @@
     </section>`;
   }
 
+  // «Lo que se habla»: las tendencias de redes, explicadas y comprobadas por el agente.
+  // La etiqueta es el veredicto: Confirmado, Sin confirmar, Bulo o Debate.
+  const VEREDICTO = { confirmado: 'Confirmado', 'sin-confirmar': 'Sin confirmar', bulo: 'Bulo', debate: 'Debate' };
+  const tendencias = () => estado.datos?.tendencias?.lista || [];
+  const horaTendencias = () => { const h = estado.datos?.tendencias?.hora; return h ? h.slice(11, 16) : ''; };
+  const veredictoHTML = (t) => `<span class="td-v" data-v="${esc(t.estado)}">${esc(VEREDICTO[t.estado] || '')}</span>`;
+  function tendenciasFlashHTML() {
+    const l = tendencias();
+    if (l.length < 3) return '';
+    return `<section class="slide" aria-label="Lo que se habla">
+      <article class="carta tendencias">
+        <div class="td-cab"><h2>Lo que se habla</h2><span class="td-hora">En redes, a las ${esc(horaTendencias())}</span></div>
+        <ol class="td-filas">${l.slice(0, 4).map((t) => `<li>
+          <div class="td-linea"><b class="td-tema">${esc(t.tema)}</b>${veredictoHTML(t)}</div>
+          <p>${esc(t.titulo)}</p></li>`).join('')}</ol>
+        <div class="acciones"><a class="btn lleno" href="/tendencias">Por qué se habla, con fuentes</a></div>
+      </article>
+    </section>`;
+  }
+  function tendenciasListaHTML() {
+    const l = tendencias();
+    if (l.length < 3) return '';
+    return `<section class="bloque td-bloque" aria-labelledby="b-tendencias">
+      <div class="bloque-cab"><h2 id="b-tendencias">Lo que se habla</h2><span class="td-hora">En redes, a las ${esc(horaTendencias())}</span><a class="bloque-extra td-todas" href="/tendencias">Con fuentes</a></div>
+      <div class="td-items">${l.map((t) => `<article class="td-item">
+        <div class="td-linea"><b class="td-tema">${esc(t.tema)}</b>${veredictoHTML(t)}</div>
+        <h3>${esc(t.titulo)}</h3>
+        <p>${esc(t.texto)}</p>
+        <p class="td-fuentes">${t.noticia ? `<a href="/n/${encodeURIComponent(t.noticia)}">Léela en pulso</a>. ` : ''}${(t.fuentes || []).slice(0, 3).map((f) => `<a href="${enlace(f.url) || '#'}" target="_blank" rel="noopener nofollow">${esc(f.medio)}</a>`).join(', ')}</p>
+      </article>`).join('')}</div>
+    </section>`;
+  }
+
   function flashHTML(lista) {
     // Primera tarjeta: el día («Domingo, / 6 de diciembre»), el tiempo que va a hacer donde estás
     // (con consejos: paraguas, abrigo…) y lo que tienes que saber (el resumen del momento).
@@ -848,6 +881,7 @@
     const cartas = lista.map((n, i) => cartaHTML(n, i, lista.length, !enPortada && i === 0 ? estado.cat : null)
       + (!enPortada && i === 0 ? recuentoHTML(true) : '')
       + (enPortada && i === Math.min(2, lista.length - 1) ? afondoFlashHTML() : '')
+      + (enPortada && i === Math.min(5, lista.length - 1) ? tendenciasFlashHTML() : '')
       + ((i + 1) % PUBLI_FLASH === 0 && i < lista.length - 1 ? publi() : '')).join('');
     return (enPortada ? ultimaHoraHTML(true) + portada + recuentoHTML(true) : (lista.length ? '' : recuentoHTML(true)))
       + cartas + vacio + yaLeidasSlide + final + (lista.length || nLeidas ? pie : '');
@@ -1314,6 +1348,7 @@
       ${recuentoHTML(false)}
       ${cintaHTML()}
       ${apertura ? `<div class="apertura">${tarjetaHTML(apertura, true)}${rioHTML()}</div>` : ''}
+      ${tendenciasListaHTML()}
       ${afondoListaHTML()}
       ${boletinFormHTML('lista')}
       ${html}

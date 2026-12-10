@@ -90,6 +90,8 @@ La **Última hora** también le llega por email: úsala solo cuando de verdad no
 - Publica de 1 a 3 noticias **solo si hay algo nuevo**. Si no, «Ronda sin novedades».
 - Actualiza los momentos: `tarde` en la primera ronda después de las 13:30 y `noche` en la primera después de las 20:00.
 - Si algo es de primera magnitud, Última hora.
+- En las de hora impar (9:10 a 23:10), además, **«Lo que se habla»**: las tendencias de redes explicadas y
+  comprobadas (AGENTE.md). Se hace aunque no haya noticias nuevas.
 
 **3. Mediodía (12:20).**
 

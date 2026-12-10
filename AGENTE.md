@@ -24,6 +24,7 @@ Mira la hora con `TZ=Europe/Madrid date`: antes de las 7:00 es `manana`; a parti
 - **Una historia que ya está publicada y tiene novedades va SIEMPRE como actualización** (`"sustituye": "<id de la vieja>"`): la nueva lleva todo lo importante (lo de antes y lo nuevo) y la vieja se retira. Así el lector nunca lee la versión pasada. Si mandas como nueva una noticia con un titular casi igual a otra de las últimas 36 horas de la misma sección, el servidor la rechaza y te dice cuál es.
 - **Empieza por los temas del día**: la destacada y las noticias de importancia 4 y 5 de la mañana. ¿Hay novedades? Luego, el resto de secciones.
 - **Mira las tendencias** de lo que se busca y se comenta en España: Google Trends (`https://trends.google.es/trending?geo=ES&hours=4`) y lo más leído de dos medios generalistas. Si algo es tendencia entre gente joven (un lanzamiento, un tema viral, un partido, un concierto, una polémica en redes) y hay al menos 2 medios que lo cuentan, es candidato a noticia. Una tendencia sin fuentes no se publica.
+- **En las rondas de hora impar (9:10, 11:10, 13:10, 15:10, 17:10, 19:10, 21:10 y 23:10) actualiza también «Lo que se habla»** (sección de más abajo). Va aparte de las noticias: se hace aunque la ronda no tenga noticias nuevas.
 - **Si no ha pasado nada que merezca contarse, no envíes nada** y termina diciendo «Ronda sin novedades». Es mejor no publicar que rellenar.
 - Las rondas **se publican sin que nadie las revise**: cada dato, con su fuente, y en caso de duda no se publica.
 - **Varía las secciones a lo largo del día**: no todo es política. Repasa Sociedad, Ciencia y salud, Mundo, Economía, Tecnología, Clima, Cultura y Deportes (resultados de partidos, estrenos, datos del INE, avisos de AEMET…).
@@ -105,6 +106,41 @@ No pongas `fecha`: la pone el panel al publicar.
 - **Neutralidad política.** pulso es transversal: mismo trato a todos los partidos y ninguna información se evita por su tema. Nada de adjetivos valorativos. Cuando se cuentan posturas (una investidura, una ley), se recogen las de todos los implicados.
 - **Fotos:** solo con licencia libre (Wikimedia Commons) o propias. Nunca fotos de otros medios ni de agencias. Si no hay una foto adecuada, `null`: la web pone el nombre de la sección en letra gigante.
 - **Lenguaje claro**, frases cortas, sin jerga. Se explica lo que no es obvio.
+
+## Lo que se habla (tendencias de redes, explicadas y comprobadas)
+
+Un bloque de la portada y la página /tendencias: lo que es tendencia en redes en España ahora, con **por qué se habla** en una frase y un **veredicto**. Es lo que haría un amigo bien informado: «eso que ves en X es por esto, y es verdad / es mentira / aún no se sabe».
+
+**Cuándo:** en las rondas de hora impar (ver arriba). Cada entrega sustituye a la anterior; la web la enseña 8 horas.
+
+**Cómo:**
+
+1. **Qué es tendencia.** Abre con WebFetch `https://getdaytrends.com/spain/` (tendencias de X en España, con volumen). Mira la hora de la página: si tiene más de 3 horas, completa con WebSearch («tendencias Twitter España hoy», «trending topic España») y con Google Trends (`https://trends.google.es/trending?geo=ES&hours=4`). Si no consigues tendencias de las últimas horas, **no mandes nada**.
+2. **Quédate con 5 a 8** que importen o interesen a gente de 16 a 30 años. Fuera: las que son solo un saludo (#FelizJueves), spam, y **las que son insultos o acoso** (ni siquiera para explicarlas). Un programa de televisión o un partido valen si hay algo que contar (qué pasó), no solo «se está emitiendo».
+3. **Averigua por qué se habla** de cada una: busca el origen (qué pasó, quién lo dijo) y **compruébalo fuera de la red**: medios, fuentes oficiales y, si huele a bulo, verificadores (Maldita, Newtral, EFE Verifica). El post original puede ir como fuente, pero **siempre con al menos una fuente que no sea una red social**.
+4. **Veredicto** (`estado`):
+   - `confirmado`: lo que circula es verdad y lo cuentan medios o fuentes oficiales.
+   - `sin-confirmar`: circula, pero nadie fiable lo ha confirmado. Di qué falta por saber.
+   - `bulo`: es falso y hay un desmentido oficial o de un verificador (enlázalo).
+   - `debate`: no es un dato, es una polémica, una opinión o una conversación (un programa, una declaración, un partido).
+   Si dudas entre dos, el más prudente.
+5. Si una tendencia es noticia de verdad y aún no está publicada, publícala también como noticia en la ronda y pon su id en `"noticia"`. Si ya hay noticia de pulso, pon su id.
+
+**El archivo** (`tendencias.json`), y se entrega con `python3 scripts/enviar.py tendencias.json`:
+
+```json
+{ "tendencias": [
+  { "tema": "#AsambleaLaGranja", "titulo": "Asamblea vecinal contra el cierre del centro de salud",
+    "texto": "Vecinos de La Granja (Segovia) se reunieron anoche contra el cierre de las urgencias nocturnas; la Junta dice que es temporal.",
+    "estado": "confirmado", "seccion": "espana", "volumen": "12 mil",
+    "fuentes": [{ "medio": "El Adelantado", "url": "https://…" }, { "medio": "Junta de Castilla y León", "url": "https://…" }],
+    "noticia": null }
+] }
+```
+
+- `tema`: tal cual sale en la red (con # si es hashtag). `titulo`: qué pasa, en pocas palabras (máximo 90 caracteres). `texto`: por qué se habla, una o dos frases neutrales (40 a 320 caracteres), sin repetir el insulto ni el bulo como si fuera cierto.
+- `seccion`: una de las secciones de pulso. `volumen`: el número de publicaciones si la página lo da («602 mil»), si no `null`.
+- Mismas reglas editoriales que las noticias: neutral, sin opinar, sin tomar partido en debates políticos (cuenta qué dice cada parte).
 
 ## Última hora (solo cuando no puede esperar)
 

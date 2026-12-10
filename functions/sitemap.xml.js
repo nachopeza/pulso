@@ -25,6 +25,7 @@ export async function onRequestGet({ env }) {
     ...[...dias].map(([d, mod]) => entrada(`${sitio}/hemeroteca/${d}`, mod)),
     ...results.map((r) => entrada(`${sitio}/noticia/${r.id}`, Math.min(Math.max(r.publicar_en, r.actualizada || 0), ahora))),
     entrada(`${sitio}/a-fondo`, articulos[0]?.actualizado, 'daily'),
+    entrada(`${sitio}/tendencias`, Date.now(), 'hourly'),
     ...articulos.map((a) => entrada(`${sitio}/a-fondo/${a.id}`, a.actualizado)),
     ...['aviso-legal', 'privacidad', 'cookies'].map((p) => entrada(`${sitio}/${p}`))
   ];

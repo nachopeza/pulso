@@ -5,6 +5,7 @@ Uso:  python3 scripts/enviar.py edicion.json
       python3 scripts/enviar.py ultimahora.json   (si trae "ultimaHora", pone o quita la «Última hora»)
       python3 scripts/enviar.py articulo.json     (si trae "cuerpo", publica un artículo «A fondo»)
       python3 scripts/enviar.py aviso.json        (si trae "aviso", le manda a Nacho un email para que decida algo)
+      python3 scripts/enviar.py tendencias.json   (si trae "tendencias", publica «Lo que se habla»)
 
 Necesita la variable de entorno PULSO_AGENTE_KEY (la clave del agente).
 PULSO_URL cambia la web de destino (por defecto https://pulso.com.es; en local http://localhost:8788).
@@ -37,7 +38,8 @@ es_ultima = isinstance(edicion, dict) and "ultimaHora" in edicion
 es_recuento = isinstance(edicion, dict) and "recuento" in edicion
 es_articulo = isinstance(edicion, dict) and "cuerpo" in edicion
 es_aviso = isinstance(edicion, dict) and "aviso" in edicion
-ruta = ("/api/agente/aviso" if es_aviso else "/api/agente/articulo" if es_articulo
+es_tendencias = isinstance(edicion, dict) and "tendencias" in edicion
+ruta = ("/api/agente/tendencias" if es_tendencias else "/api/agente/aviso" if es_aviso else "/api/agente/articulo" if es_articulo
         else "/api/agente/recuento" if es_recuento else "/api/agente/ultimahora" if es_ultima
         else "/api/agente/escaleta" if es_escaleta else "/api/agente/edicion")
 if es_aviso:
@@ -70,6 +72,9 @@ for i, base in enumerate(destinos):
             sys.exit(0)
         if es_ultima or es_recuento:
             print("Última hora al día." if es_ultima else "Recuento al día.")
+            sys.exit(0)
+        if es_tendencias:
+            print(f"«Lo que se habla» publicado: {d['publicadas']} tendencias en {d['url']}.")
             sys.exit(0)
         if es_articulo:
             print(f"Artículo publicado: {d['url']} ({d['minutos']} min de lectura).")

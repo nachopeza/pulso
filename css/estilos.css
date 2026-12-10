@@ -1770,3 +1770,39 @@ a.btn { text-decoration: none; }
 .tp-switch:focus-visible { outline: 2px solid var(--tinta); outline-offset: 2px; }
 .tp-olvidar { justify-self: start; }
 @media (prefers-reduced-motion: reduce) { .tp-switch i, .tp-switch i::after { transition: none; } }
+
+/* ---------- «Lo que se habla»: tendencias de redes con su veredicto ----------
+   La tarjeta es de tinta (la conversación de fuera, frente a los colores de las noticias). El nombre
+   de la tendencia va tal cual sale en la red, en amarillo pulso; la etiqueta es el veredicto. */
+.td-v { display: inline-block; padding: 3px 8px; border-radius: var(--r-s); font-size: 12.5px; font-weight: 800; line-height: 1.3; color: var(--oscuro); white-space: nowrap; }
+.td-v[data-v=confirmado] { background: #c8ef95; }
+.td-v[data-v=sin-confirmar] { background: var(--marca); }
+.td-v[data-v=bulo] { background: #ff8f7a; }
+.td-v[data-v=debate] { background: #d3c4ff; }
+.td-linea { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.td-tema { font-weight: 850; font-stretch: var(--ancha); letter-spacing: -0.02em; overflow-wrap: anywhere; }
+.td-hora { font-size: 13.5px; font-weight: 650; color: var(--suave); }
+
+.carta.tendencias { background: var(--oscuro); color: #f3f3f0; display: flex; flex-direction: column; gap: clamp(14px, 2.4svh, 24px); }
+.carta.tendencias .td-cab { display: grid; gap: 6px; }
+.carta.tendencias h2 { font-size: clamp(36px, min(6.4svh, 11vw), 64px); line-height: 0.92; font-weight: 850; font-stretch: var(--ancha); letter-spacing: -0.035em; }
+.carta.tendencias .td-hora { color: #a9aab0; }
+.td-filas { list-style: none; margin: 0; padding: 0; display: grid; gap: clamp(10px, 1.6svh, 16px); flex: 1 1 0; min-height: 0; overflow: hidden; align-content: start; }
+.td-filas li { display: grid; gap: 4px; padding-top: clamp(8px, 1.4svh, 14px); border-top: 1px solid rgb(255 255 255 / 0.14); }
+.td-filas .td-tema { color: var(--marca); font-size: clamp(18px, 2.5svh, 22px); }
+.td-filas p { font-size: clamp(15px, 2.1svh, 17.5px); line-height: 1.35; font-weight: 550; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.carta.tendencias .acciones { margin-top: 0; }
+.carta.tendencias .btn.lleno { background: var(--marca); color: var(--oscuro); border-color: var(--marca); }
+
+.td-bloque .bloque-cab { border-bottom-color: var(--tinta); }
+.td-todas { margin-left: auto; text-decoration: none; background: var(--tinta); color: var(--bg); }
+.td-items { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+.td-item { display: grid; align-content: start; gap: 8px; padding: 16px 18px; border-radius: var(--r-m); background: var(--sup); }
+.td-item .td-tema { font-size: 18px; }
+.td-item h3 { font-size: 17px; font-weight: 800; line-height: 1.2; }
+.td-item p { font-size: 14.5px; line-height: 1.42; color: var(--suave); }
+.td-item .td-fuentes { font-size: 12.5px; font-weight: 650; }
+.td-item .td-fuentes a { color: var(--tinta); }
+
+/* En pantallas bajas caben tres: mejor tres enteras que cuatro cortadas */
+@media (max-height: 760px) { .td-filas li:nth-child(n+4) { display: none; } }

@@ -2,6 +2,7 @@
 // Las programadas aparecen solas al llegar su hora: no hace falta que nada "las publique".
 import { json, VISIBLE, PORTADA_HORAS, isoMadrid, montarPortada, leerUltimaHora, leerRecuento, diaMadrid } from '../../../servidor/comun.js';
 import { asegurarArticulos, fichaArticulo } from '../../../servidor/articulos.js';
+import { rondaVigente } from '../../../servidor/tendencias.js';
 
 export async function onRequestGet({ env }) {
   const ahora = Date.now();
@@ -71,6 +72,9 @@ export async function onRequestGet({ env }) {
     ({ results: articulos } = await env.DB.prepare('SELECT * FROM articulos WHERE retirado IS NULL AND publicado >= ? ORDER BY publicado DESC LIMIT 3')
       .bind(ahora - 7 * 24 * 3600000).all());
   } catch (e) { articulos = []; }
+  // «Lo que se habla»: la última ronda de tendencias (si tiene menos de 8 horas)
+  let tendencias = null;
+  try { tendencias = await rondaVigente(env, ahora); } catch (e) { tendencias = null; }
   const ultima = Math.max(0, mom?.desde || 0, mom?.actualizado || 0, ultimaHora?.desde || 0,
     ...filas.map((f) => Math.max(f.publicar_en, Math.min(f.actualizada, ahora))));
 
@@ -86,6 +90,7 @@ export async function onRequestGet({ env }) {
     ultimaHora: ultimaHora ? { texto: ultimaHora.texto, detalle: ultimaHora.detalle, id: ultimaHora.id,
       desde: isoMadrid(ultimaHora.desde), hasta: isoMadrid(ultimaHora.hasta) } : null,
     noticias,
-    articulos: articulos.map(fichaArticulo)
+    articulos: articulos.map(fichaArticulo),
+    tendencias: tendencias ? { hora: isoMadrid(tendencias.hora), lista: tendencias.lista } : null
   }, 200, { 'Cache-Control': 'no-cache' });
 }

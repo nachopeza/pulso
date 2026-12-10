@@ -2,20 +2,26 @@
 // para la portada: temperatura ahora, cielo, mínima y máxima de las próximas 12 horas, si va a
 // llover y cuándo, y el viento.
 //
-// Los datos son del Instituto Meteorológico de Noruega (MET Norway, api.met.no), gratis y con uso
+// Primero AEMET (servidor/aemet.js), que es la referencia en España y afina por municipio.
+// Si AEMET falla, no hay clave o el punto está fuera de España, se usa MET Norway.
+//
+// Los datos de reserva son del Instituto Meteorológico de Noruega (MET Norway, api.met.no), gratis y con uso
 // comercial permitido citando la fuente (licencia CC BY 4.0). Sus condiciones piden identificarse
 // con un User-Agent y no preguntar más de lo necesario: por eso cada punto se guarda en caché
 // 30 minutos y las coordenadas se redondean a 1 decimal (unos 10 km), que además protege la
 // ubicación del lector: no la guardamos en ningún sitio.
 import { json, fallo } from '../../servidor/comun.js';
+import { tiempoAemet } from '../../servidor/aemet.js';
 
 const ZONA = 'Europe/Madrid';
 const CACHE_SEG = 30 * 60;
 
-export async function onRequestGet({ request, waitUntil }) {
+export async function onRequestGet({ request, env, waitUntil }) {
   const u = new URL(request.url);
-  const lat = Math.round(Number(u.searchParams.get('lat')) * 10) / 10;
-  const lon = Math.round(Number(u.searchParams.get('lon')) * 10) / 10;
+  // 2 decimales (~1 km) para acertar el municipio de una ciudad de la lista. «Mi ubicación» ya
+  // llega redondeada a 1 decimal desde el navegador, así que nunca vemos dónde está el lector.
+  const lat = Math.round(Number(u.searchParams.get('lat')) * 100) / 100;
+  const lon = Math.round(Number(u.searchParams.get('lon')) * 100) / 100;
   if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180
       || !u.searchParams.get('lat') || !u.searchParams.get('lon')) return fallo('Faltan las coordenadas.');
 
@@ -24,6 +30,15 @@ export async function onRequestGet({ request, waitUntil }) {
   const cache = caches.default;
   const guardada = await cache.match(clave);
   if (guardada) return guardada;
+
+  let resumen = null, porque = '';
+  try { resumen = await tiempoAemet(env, lat, lon); }
+  catch (e) { porque = String(e.message || e).slice(0, 120); }
+  if (resumen) {
+    const res = json(resumen, 200, { 'Cache-Control': `public, max-age=${CACHE_SEG}`, 'X-Tiempo-Fuente': 'aemet' });
+    waitUntil(cache.put(clave, res.clone()));
+    return res;
+  }
 
   let datos;
   try {
@@ -36,7 +51,12 @@ export async function onRequestGet({ request, waitUntil }) {
     return fallo('El servicio del tiempo no responde ahora.', 502);
   }
 
-  const res = json(resumir(datos, Date.now()), 200, { 'Cache-Control': `public, max-age=${CACHE_SEG}` });
+  // Si AEMET falló sin motivo «normal», solo 10 minutos de caché para volver a probar pronto
+  const normal = /fuera de España|sin clave/.test(porque);
+  const res = json(resumir(datos, Date.now()), 200, {
+    'Cache-Control': `public, max-age=${normal ? CACHE_SEG : 600}`,
+    'X-Tiempo-Fuente': `met (aemet: ${porque.replace(/[^\w .:()áéíóúñ-]/gi, '')})`
+  });
   waitUntil(cache.put(clave, res.clone()));
   return res;
 }

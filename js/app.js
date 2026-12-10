@@ -453,7 +453,7 @@
     if (estado.modo === 'flash') ajustarCartas();
   }
 
-  // Cielo de MET Norway → palabras, y el tono que da color al bloque (los mismos colores de las secciones)
+  // Cielo (códigos de MET Norway; el servidor traduce los de AEMET a estos) → palabras, y el tono que da color al bloque (los mismos colores de las secciones)
   function cielo(code) {
     const c = String(code || '').replace(/_(day|night|polartwilight)$/, '');
     const noche = /_night$/.test(code || '');
@@ -538,7 +538,7 @@
     return `<section class="tiempo" data-tono="${tono}" data-tiempo aria-label="El tiempo de hoy en ${esc(l.nombre)}">
       <div class="tp-cab">
         <label class="etq tp-lugar"><b>${esc(l.nombre)}<svg viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></b>${selectorLugar('Cambiar de sitio')}</label>
-        <span class="tp-fuente">MET Norway</span>
+        <span class="tp-fuente">${d.fuente === 'AEMET' ? '© AEMET' : 'MET Norway'}</span>
       </div>
       <div class="tp-ahora">
         <b class="tp-temp">${d.ahora.temp}°</b>

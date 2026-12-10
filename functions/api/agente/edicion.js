@@ -14,7 +14,7 @@
 // "sustituye" es para las actualizaciones: la nueva sale como «Actualizada» y la vieja se retira a la vez.
 import {
   json, fallo, leerJSON, igualesSeguro, limpiarNoticia, importarFoto, versionStmt, enviarEmail,
-  diaMadrid, horaMadrid, isoMadrid, VISIBLE, MOMENTOS, EDICIONES, claveEdicion
+  diaMadrid, horaMadrid, isoMadrid, VISIBLE, MOMENTOS, EDICIONES, claveEdicion, mismaHistoria
 } from '../../../servidor/comun.js';
 import { avisarNoticias } from '../../../servidor/avisos.js';
 
@@ -66,6 +66,15 @@ export async function onRequestPost({ request, env, waitUntil }) {
     if (n.propuesta && medios < 2) errores.push(`${id}: contrasta con al menos 2 medios distintos (ahora ${medios}). Si solo lo cuenta uno, no se publica.`);
     const imp = n.importancia === undefined ? 3 : Number(n.importancia);
     if (!(Number.isInteger(imp) && imp >= 1 && imp <= 5)) errores.push(`${id}: la importancia va de 1 a 5`);
+    // En una ronda, una noticia que es la misma historia que otra ya publicada tiene que ir como
+    // actualización («sustituye»): si no, el lector ve dos veces lo mismo, o la vieja sin la novedad
+    if (ronda && !n.sustituye && datos.titular) {
+      const { results: cerca } = await env.DB.prepare(
+        `SELECT id, titular FROM noticias WHERE ${VISIBLE} AND categoria = ?2 AND publicar_en > ?3 AND id != ?4`
+      ).bind(ahora, datos.categoria, ahora - 36 * 3600000, id).all();
+      const igual = cerca.find((f) => mismaHistoria(f.titular, datos.titular));
+      if (igual) errores.push(`${id}: parece la misma historia que «${igual.titular}» (${igual.id}). Si es una novedad, mándala con "sustituye": "${igual.id}"; si no hay nada nuevo, no la mandes`);
+    }
     let sustituye = null;
     if (n.sustituye) {
       sustituye = String(n.sustituye);

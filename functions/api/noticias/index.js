@@ -24,10 +24,11 @@ export async function onRequestGet({ env }) {
     if (extra) filas.push(extra);
   }
   // Orden: última hora, después tu orden a mano o la destacada, y el automático (ver montarPortada)
-  const { lista, destacada } = montarPortada(filas, ahora, ultimaHora);
+  const { lista, destacada, aMano } = montarPortada(filas, ahora, ultimaHora);
   const noticias = lista.map((f, i) => {
     const d = JSON.parse(f.datos);
-    return { ...d, id: f.id, categoria: f.categoria, destacado: f.id === destacada, orden: i + 1,
+    // importancia y sustituye: el «algoritmo pulso» del navegador ordena con ellas (ver js/app.js)
+    return { ...d, id: f.id, categoria: f.categoria, destacado: f.id === destacada, orden: i + 1, importancia: f.importancia || 3,
       fecha: d.fecha || isoMadrid(f.publicar_en) };
   });
   const ids = new Set(noticias.map((n) => n.id));
@@ -75,6 +76,7 @@ export async function onRequestGet({ env }) {
 
   return json({
     actualizado: isoMadrid(ultima || ahora),
+    aMano,
     anuncio: anuncio?.valor ? JSON.parse(anuncio.valor) : null,
     cita,
     banners,

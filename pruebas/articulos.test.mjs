@@ -62,3 +62,9 @@ test('sin la clave del agente no entra nada', async () => {
   const r = await onRequestPost({ request: new Request('https://pulso.com.es/x', { method: 'POST', body: '{}' }), env });
   assert.equal(r.status, 401);
 });
+
+test('misma historia: titulares que cuentan lo mismo, sí; temas distintos, no', async () => {
+  const { mismaHistoria } = await import('../servidor/comun.js');
+  assert.ok(mismaHistoria('PP y Vox negocian un Gobierno de Feijóo para enero', 'PP y Vox cierran la negociación del Gobierno de Feijóo en enero'));
+  assert.ok(!mismaHistoria('La Fed sube los tipos de interés', 'El Madrid gana al Arsenal y está en octavos'));
+});

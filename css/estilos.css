@@ -1744,3 +1744,29 @@ a.btn { text-decoration: none; }
 .bo-flash { padding-top: 6px; border-top: 1px solid var(--linea); }
 .bo-flash h3 { font-size: 20px; }
 .bo-flash .btn.lleno { background: var(--marca); color: var(--oscuro); border-color: var(--marca); }
+
+/* ---------- Tu pulso (el algoritmo) ---------- */
+.es-novedad { background: var(--marca); color: var(--oscuro); }
+.ya-leidas h2 { font-size: clamp(28px, 4.6svh, 40px); }
+.ya-leidas-lista { margin-top: 10px; }
+.ya-leidas-lista > summary { cursor: pointer; list-style: none; }
+.ya-leidas-lista > summary::-webkit-details-marker { display: none; }
+.ya-leidas-lista > summary h2::after { content: ' ▾'; font-size: .6em; color: var(--suave); }
+.ya-leidas-lista[open] > summary h2::after { content: ' ▴'; }
+.ya-leidas-lista h2 span { color: var(--suave); font-weight: 650; }
+.tu-pulso { display: grid; gap: 12px; }
+.tp-gustos { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.tp-gustos li { display: grid; grid-template-columns: 7.5em minmax(0, 1fr); align-items: center; gap: 10px; font-size: 14px; font-weight: 650; }
+.tp-gustos i { display: block; height: 10px; border-radius: 99px; background: var(--c); width: var(--w); min-width: 10px; }
+.tp-switch { display: flex; align-items: center; justify-content: space-between; gap: 14px; width: 100%; padding: 12px 14px; border: 0; border-radius: 14px;
+  background: var(--sup-2); color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.tp-switch span { display: grid; gap: 2px; }
+.tp-switch b { font-size: 15px; }
+.tp-switch small { font-size: 13px; color: var(--suave); line-height: 1.35; }
+.tp-switch i { flex: none; width: 46px; height: 28px; border-radius: 99px; background: var(--linea); position: relative; transition: background .2s; }
+.tp-switch i::after { content: ''; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; transition: transform .2s; box-shadow: 0 1px 3px rgba(0,0,0,.25); }
+.tp-switch[aria-pressed=true] i { background: var(--marca); }
+.tp-switch[aria-pressed=true] i::after { transform: translateX(18px); }
+.tp-switch:focus-visible { outline: 2px solid var(--tinta); outline-offset: 2px; }
+.tp-olvidar { justify-self: start; }
+@media (prefers-reduced-motion: reduce) { .tp-switch i, .tp-switch i::after { transition: none; } }

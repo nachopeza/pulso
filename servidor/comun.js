@@ -29,6 +29,21 @@ export function leerEdicion(clave) {
   return { dia, tipo, ...EDICIONES[tipo] };
 }
 
+// ---------- ¿Es la misma historia? ----------
+// Dos titulares cuentan lo mismo si comparten al menos 3 palabras con significado y eso es el 60 %
+// del más corto (sin tildes, sin palabras vacías). Lo usa el servidor para que una ronda no publique
+// como noticia nueva lo que es una actualización (tiene que llevar «sustituye»). El navegador
+// hace lo mismo para no enseñar dos veces la misma historia (ver js/app.js, «El algoritmo pulso»).
+const VACIAS = new Set('para como pero porque cuando donde desde hasta sobre entre tras contra este esta estos estas otro otra otros otras sus del los las una unos unas que con por mas muy sin hoy ayer tiene tienen será sido han hay ser fue son'.split(' '));
+const palabrasDe = (t) => new Set(String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+  .split(/[^a-z0-9ñ]+/).filter((w) => w.length > 3 && !VACIAS.has(w)));
+export function mismaHistoria(a, b) {
+  const x = palabrasDe(a), y = palabrasDe(b);
+  if (x.size < 2 || y.size < 2) return false;
+  let comun = 0; for (const w of x) if (y.has(w)) comun++;
+  return comun >= 3 && comun / Math.min(x.size, y.size) >= 0.6;
+}
+
 // ---------- Orden de la portada ----------
 
 // Cada noticia vale su importancia (1 a 5) y pierde la mitad cada 8 horas.
@@ -49,7 +64,7 @@ export function ordenarPortada(filas, ahora = Date.now()) {
 // La portada definitiva, igual para la web y para el panel. Quién va arriba del todo:
 //   1. la noticia de la «Última hora», si hay una activa y lleva noticia;
 //   2. si se ha ordenado a mano, la primera de ese orden (manda el editor);
-//   3. si no, la destacada (la más reciente de las marcadas);
+//   3. si no, la destacada (la más reciente de las marcadas, de las últimas 20 horas);
 //   4. y después, el orden automático.
 // Devuelve la lista ya ordenada y cuál cuenta como destacada (la que abre la portada).
 export function montarPortada(filas, ahora = Date.now(), ultimaHora = null) {
@@ -59,7 +74,11 @@ export function montarPortada(filas, ahora = Date.now(), ultimaHora = null) {
     const i = lista.findIndex((f) => f.id === id);
     if (i > 0) lista = [lista[i], ...lista.slice(0, i), ...lista.slice(i + 1)];
   };
-  if (!aMano) subir(filas.find((f) => f.destacado)?.id);
+  // La destacada que abre es la MÁS RECIENTE de las marcadas, y solo si es de las últimas 20 horas:
+  // la de ayer no puede seguir abriendo la portada a las ocho de la tarde de hoy.
+  const destacada = filas.filter((f) => f.destacado && ahora - (f.publicar_en || 0) < 20 * HORA)
+    .sort((a, b) => (b.publicar_en || 0) - (a.publicar_en || 0))[0];
+  if (!aMano) subir(destacada?.id);
   if (ultimaHora?.id) subir(ultimaHora.id);
   return { lista, destacada: lista[0]?.id, aMano };
 }

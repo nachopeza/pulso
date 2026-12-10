@@ -21,6 +21,7 @@ Mira la hora con `TZ=Europe/Madrid date`: antes de las 7:00 es `manana`; a parti
 **En cada ronda:**
 
 - **Primero mira qué hay publicado** (`curl -s https://pulso.com.es/api/noticias`) y no repitas nada.
+- **Una historia que ya está publicada y tiene novedades va SIEMPRE como actualización** (`"sustituye": "<id de la vieja>"`): la nueva lleva todo lo importante (lo de antes y lo nuevo) y la vieja se retira. Así el lector nunca lee la versión pasada. Si mandas como nueva una noticia con un titular casi igual a otra de las últimas 36 horas de la misma sección, el servidor la rechaza y te dice cuál es.
 - **Empieza por los temas del día**: la destacada y las noticias de importancia 4 y 5 de la mañana. ¿Hay novedades? Luego, el resto de secciones.
 - **Mira las tendencias** de lo que se busca y se comenta en España: Google Trends (`https://trends.google.es/trending?geo=ES&hours=4`) y lo más leído de dos medios generalistas. Si algo es tendencia entre gente joven (un lanzamiento, un tema viral, un partido, un concierto, una polémica en redes) y hay al menos 2 medios que lo cuentan, es candidato a noticia. Una tendencia sin fuentes no se publica.
 - **Si no ha pasado nada que merezca contarse, no envíes nada** y termina diciendo «Ronda sin novedades». Es mejor no publicar que rellenar.

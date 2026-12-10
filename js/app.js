@@ -154,7 +154,8 @@
   document.addEventListener('visibilitychange', () => { if (document.hidden) marcarVisita(); });
   const abiertas = new Set();   // las que abres en esta visita dejan de ser «nuevas»
   const esNueva = (n) => VISTO_ANTES > 0 && !abiertas.has(n.id) && Date.parse(n.actualizada || n.fecha) > VISTO_ANTES;
-  const nuevoHTML = (n) => (esNueva(n) ? '<span class="es-nuevo">Nuevo</span>' : '');
+  // «Novedades»: ya la leíste, pero se ha actualizado después (o leíste la versión anterior de la historia)
+  const nuevoHTML = (n) => (n.novedad ? '<span class="es-nuevo es-novedad">Novedades</span>' : esNueva(n) ? '<span class="es-nuevo">Nuevo</span>' : '');
   // Fecha con jerarquía: "Jueves 26" fuerte, "de noviembre" suave
   function fechaHTML() {
     const ahora = new Date();
@@ -216,10 +217,131 @@
   // Las de la sección elegida
   function visibles() {
     const todas = ordenadas();
-    if (estado.cat === 'todo') return todas;
+    estado.yaLeidas = [];
     if (estado.cat === 'guardadas') return [...estado.guardadas].reverse().map(buscar).filter(Boolean);
-    return todas.filter((n) => cat(n) === estado.cat);
+    const { lista, leidas } = algoritmo(estado.cat === 'todo' ? todas : todas.filter((n) => cat(n) === estado.cat));
+    estado.yaLeidas = leidas;
+    return estado.verLeidas ? [...lista, ...leidas] : lista;
   }
+
+  // ==================== EL ALGORITMO PULSO ====================
+  // Cada lector ve SU portada: lo que aún no ha leído, primero lo que le interesa y, si una historia
+  // se ha actualizado, la versión nueva (nunca la vieja). Todo se calcula en el navegador:
+  // los gustos y lo leído se guardan solo en este dispositivo (localStorage), no en nuestro servidor.
+  //
+  // · Leída: abriste la ficha, la escuchaste o estuviste ≥ 2,5 s en su tarjeta de Flash. Sale de la
+  //   portada y espera al final, en «Ya leídas». Si después se actualiza, vuelve con «Novedades».
+  // · Historias: si dos noticias son la misma historia (una sustituye a la otra, o sus titulares se
+  //   parecen mucho, de la misma sección y del mismo día y medio), solo se ve la más reciente.
+  // · Interés: cada sección suma puntos con lo que haces (abrir +2, quedarte leyendo +1, guardar o
+  //   compartir +3, escuchar +1, comentar +2, pasar de largo en un segundo −0,15) y pierde un 4 % al día.
+  //   Solo mide secciones, nunca ideas políticas: Política es una sección más, como Deportes.
+  // · Lo importante va siempre arriba: la última hora, la destacada del día y las de importancia 5
+  //   no dependen de tus gustos. Y nunca más de dos seguidas de la misma sección (sin burbuja).
+  const PERFIL_K = 'pulso-perfil', LEIDAS_K = 'pulso-vistas', AJUSTE_K = 'pulso-algoritmo';
+  const ajusteAlgoritmo = () => { try { return { orden: true, ocultar: true, ...JSON.parse(leer(AJUSTE_K) || '{}') }; } catch (e) { return { orden: true, ocultar: true }; } };
+  const firma = (n) => Date.parse(n.actualizada || n.fecha) || 0;
+  function perfil() {
+    let p; try { p = JSON.parse(leer(PERFIL_K) || '{}'); } catch (e) { p = {}; }
+    p.c = p.c || {}; p.t = p.t || Date.now();
+    const dias = (Date.now() - p.t) / 864e5;
+    if (dias >= 1) { for (const k in p.c) p.c[k] *= 0.96 ** dias; p.t = Date.now(); escribir(PERFIL_K, JSON.stringify(p)); }
+    return p;
+  }
+  function sumarInteres(n, puntos) {
+    if (!n) return;
+    const p = perfil(), k = cat(n);
+    p.c[k] = Math.max(0, Math.min(60, (p.c[k] || 0) + puntos));
+    escribir(PERFIL_K, JSON.stringify(p));
+  }
+  function vistas() {
+    let v; try { v = JSON.parse(leer(LEIDAS_K) || '{}'); } catch (e) { v = {}; }
+    return v;
+  }
+  function marcarLeida(n) {
+    if (!n) return;
+    const v = vistas(), semana = Date.now() - 7 * 864e5;
+    v[n.id] = firma(n);
+    for (const id in v) if (v[id] < semana) delete v[id];   // basta con recordar una semana
+    escribir(LEIDAS_K, JSON.stringify(v));
+  }
+  // Palabras con significado de un texto (para ver si dos titulares cuentan lo mismo)
+  const VACIAS = new Set('para como pero porque cuando donde desde hasta sobre entre tras contra este esta estos estas otro otra otros otras sus del los las una unos unas que con por mas muy sin hoy ayer tiene tienen será sido han hay ser fue son'.split(' '));
+  const palabras = (t) => new Set(String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
+    .split(/[^a-z0-9ñ]+/).filter((w) => w.length > 3 && !VACIAS.has(w)));
+  function parecidas(a, b) {
+    if (cat(a) !== cat(b) || Math.abs(firma(a) - firma(b)) > 36 * 36e5) return false;
+    const x = palabras(a.titular), y = palabras(b.titular);
+    if (x.size < 2 || y.size < 2) return false;
+    let comun = 0; for (const w of x) if (y.has(w)) comun++;
+    return comun / Math.min(x.size, y.size) >= 0.6 && comun >= 3;
+  }
+  function algoritmo(todas) {
+    const aj = ajusteAlgoritmo(), v = vistas(), uh = estado.datos?.ultimaHora?.id;
+    // 1. Historias: la versión más nueva se queda; las viejas se recuerdan en n.antes (la ficha las enseña)
+    const porFirma = [...todas].sort((a, b) => firma(b) - firma(a));
+    const fuera = new Set();
+    for (const n of porFirma) {
+      if (fuera.has(n.id)) continue;
+      n.antes = [];
+      for (const m of porFirma) {
+        if (m === n || fuera.has(m.id) || firma(m) > firma(n)) continue;
+        if (n.sustituye === m.id || parecidas(n, m)) { fuera.add(m.id); n.antes.push(m.id); }
+      }
+    }
+    let lista = todas.filter((n) => !fuera.has(n.id));
+    // 2. Lo leído: fuera (al final), salvo que se haya actualizado después. Novedades: leíste una versión anterior
+    for (const n of lista) {
+      const leiAntes = n.id in v && v[n.id] < firma(n) - 60000;
+      n.novedad = leiAntes || (n.antes || []).some((id) => id in v) || (!!n.sustituye && n.sustituye in v);
+      n.leida = n.id in v && !n.novedad;
+    }
+    const leidas = aj.ocultar ? lista.filter((n) => n.leida && n.id !== uh) : [];
+    if (aj.ocultar) lista = lista.filter((n) => !n.leida || n.id === uh);
+    // 3. Orden. En una sección, o si el editor ordenó la portada a mano, o con el ajuste apagado: el de pulso
+    if (!aj.orden || estado.datos?.aMano || estado.cat !== 'todo') return { lista, leidas };
+    const p = perfil();
+    const total = Object.values(p.c).reduce((a, b) => a + b, 0);
+    const max = Math.max(1, ...Object.values(p.c));
+    const afin = (n) => (total >= 6 ? (p.c[cat(n)] || 0) / max : 0);   // hasta tener algo de historia, nada
+    const ahora = Date.now();
+    const puntos = (n) => (n.importancia || 3) * 0.5 ** (Math.max(0, ahora - firma(n)) / 36e5 / 9)
+      * (1 + 0.9 * afin(n)) * (n.novedad ? 1.5 : 1) * (estado.primero.has(n.id) ? 2 : 1);
+    const fijas = lista.filter((n) => n.id === uh || (n.destacado && !n.leida) || n.importancia >= 5)
+      .sort((a, b) => (b.id === uh) - (a.id === uh) || (b.destacado ? 1 : 0) - (a.destacado ? 1 : 0) || puntos(b) - puntos(a));
+    const resto = lista.filter((n) => !fijas.includes(n)).map((n) => ({ n, s: puntos(n) }));
+    const final = [...fijas];
+    // Elige siempre la mejor, pero penaliza repetir sección: nunca 3 seguidas de la misma
+    while (resto.length) {
+      const c1 = final.length ? cat(final[final.length - 1]) : null, c2 = final.length > 1 ? cat(final[final.length - 2]) : null;
+      let mejor = 0, mejorS = -1;
+      resto.forEach((r, i) => {
+        const k = cat(r.n);
+        const s = r.s * (k === c1 ? 0.55 : 1) * (k === c1 && k === c2 ? 0.01 : 1);
+        if (s > mejorS) { mejorS = s; mejor = i; }
+      });
+      final.push(resto.splice(mejor, 1)[0].n);
+    }
+    return { lista: final, leidas };
+  }
+  // Secciones ordenadas por lo que te interesa (en la portada en lista)
+  function seccionesPorInteres(claves) {
+    const aj = ajusteAlgoritmo(), p = perfil();
+    if (!aj.orden || Object.values(p.c).reduce((a, b) => a + b, 0) < 6) return claves;
+    return [...claves].sort((a, b) => (p.c[b] || 0) - (p.c[a] || 0));
+  }
+  // Tiempo en cada tarjeta de Flash: ≥ 2,5 s cuenta como leída; < 1 s, pasaste de largo
+  const enTarjeta = new Map();
+  function tarjetaVista(id, visible) {
+    if (visible) { enTarjeta.set(id, Date.now()); return; }
+    const desde = enTarjeta.get(id); if (!desde) return;
+    enTarjeta.delete(id);
+    const ms = Date.now() - desde, n = buscar(id);
+    if (ms >= 2500) { marcarLeida(n); sumarInteres(n, ms >= 8000 ? 1.6 : 0.6); }
+    else if (ms < 1000) sumarInteres(n, -0.15);
+  }
+  addEventListener('pagehide', () => { for (const id of [...enTarjeta.keys()]) tarjetaVista(id, false); });
+
   // Solo por fecha (para "Última hora" y "Lo último")
   const ultimaVez = (n) => new Date(n.actualizada || n.fecha);
   const recientes = () => [...(estado.datos?.noticias || [])].sort((a, b) => ultimaVez(b) - ultimaVez(a));
@@ -537,6 +659,40 @@
     </section>`;
   }
 
+  // «Ya leídas» al final de la portada en lista (plegado: se abre si quieres repasar)
+  function yaLeidasListaHTML() {
+    const l = estado.verLeidas ? [] : (estado.yaLeidas || []);
+    if (!l.length) return '';
+    return `<details class="bloque ya-leidas-lista">
+      <summary class="bloque-cab"><h2>Ya leídas <span>${l.length}</span></h2></summary>
+      <div class="items rejilla-items">${l.map((n) => itemHTML(n, true)).join('')}</div>
+    </details>`;
+  }
+  // En la ficha: las versiones anteriores de la misma historia (por si quieres ver cómo ha ido)
+  function historiaAnteriorHTML(n) {
+    const antes = (n.antes || []).map(buscar).filter(Boolean);
+    if (!antes.length) return '';
+    return `<h3>Antes en esta historia</h3><div class="items">${antes.map((m) => itemHTML(m, false)).join('')}</div>`;
+  }
+  // «Tu pulso» en el menú: qué te está ofreciendo y por qué, y cómo cambiarlo o borrarlo
+  function tuPulsoHTML() {
+    const aj = ajusteAlgoritmo(), p = perfil();
+    const top = Object.entries(p.c).filter(([k, v]) => CATS[k] && v >= 1).sort((a, b) => b[1] - a[1]).slice(0, 4);
+    const max = Math.max(1, ...top.map(([, v]) => v));
+    const n = Object.keys(vistas()).length;
+    const interruptor = (clave, texto, ayuda) => `<button type="button" class="tp-switch" data-algoritmo="${clave}" aria-pressed="${aj[clave]}">
+        <span><b>${texto}</b><small>${ayuda}</small></span><i aria-hidden="true"></i></button>`;
+    return `<section class="menu-bloque tu-pulso" aria-labelledby="tu-pulso-titulo">
+      <h2 class="menu-tit" id="tu-pulso-titulo">Tu pulso</h2>
+      <p class="pref-nota">Tu portada se ordena con lo que lees. Se calcula en este dispositivo: no se manda a ningún sitio.</p>
+      ${top.length ? `<ul class="tp-gustos">${top.map(([k, v]) => `<li data-cat="${k}"><span>${CATS[k]}</span><i style="--w:${Math.round((v / max) * 100)}%"></i></li>`).join('')}</ul>`
+        : '<p class="pref-nota">Aún no sabemos qué te interesa: lee un poco y la portada se irá ajustando.</p>'}
+      ${interruptor('orden', 'Primero lo que me interesa', 'Lo más importante del día sigue arriba siempre.')}
+      ${interruptor('ocultar', 'No repetir lo que ya he leído', `Vuelve si se actualiza.${n ? ` Llevas ${n} esta semana.` : ''}`)}
+      <button type="button" class="btn tp-olvidar" data-olvidar-gustos>Empezar de cero</button>
+    </section>`;
+  }
+
   // ---------- «El pulso de la mañana»: el boletín por email ----------
   // Un formulario corto (email + casilla de edad y privacidad). Al apuntarse llega un email para
   // confirmar; después, cada mañana hacia las 7:00, las claves del día. En este navegador se recuerda
@@ -628,7 +784,7 @@
         ${tiempoHTML()}
         ${citaHTML()}
         ${momentosHTML()}
-        <p class="pista">${ICONO_ABAJO}${lista.length ? `Desliza para ver ${lista.length} ${lista.length === 1 ? 'noticia' : 'noticias'}` : 'No hay noticias en esta sección'}</p>
+        <p class="pista">${ICONO_ABAJO}${lista.length ? (estado.yaLeidas?.length && !estado.verLeidas ? `Te quedan ${lista.length} ${lista.length === 1 ? 'noticia' : 'noticias'} sin leer` : `Desliza para ver ${lista.length} ${lista.length === 1 ? 'noticia' : 'noticias'}`) : (estado.yaLeidas?.length ? 'Ya lo has leído todo' : 'No hay noticias en esta sección')}</p>
       </div>
     </section>`;
 
@@ -639,6 +795,15 @@
         <div class="acciones"><button type="button" class="btn" data-filtro="todo">Ver todas las noticias</button></div>
       </div></section>` : '';
 
+    const nLeidas = estado.verLeidas ? 0 : (estado.yaLeidas?.length || 0);
+    const yaLeidasSlide = nLeidas ? `<section class="slide" aria-label="Ya leídas">
+      <div class="carta final ya-leidas">
+        <p class="hora">Tu pulso</p>
+        <h2>${nLeidas === 1 ? 'Una noticia' : `${nLeidas} noticias`} ya ${nLeidas === 1 ? 'leída' : 'leídas'}.</h2>
+        <p class="resumen">Las que ya has leído no se repiten. Si alguna se actualiza, vuelve a salir arriba con «Novedades».</p>
+        <div class="acciones"><button type="button" class="btn" data-ver-leidas>Verlas otra vez</button></div>
+      </div>
+    </section>` : '';
     const final = lista.length ? `<section class="slide" aria-label="Final">
       <div class="carta final">
         <p class="hora">${esc(fechaLarga())}</p>
@@ -683,7 +848,7 @@
       + (enPortada && i === Math.min(2, lista.length - 1) ? afondoFlashHTML() : '')
       + ((i + 1) % PUBLI_FLASH === 0 && i < lista.length - 1 ? publi() : '')).join('');
     return (enPortada ? ultimaHoraHTML(true) + portada + recuentoHTML(true) : (lista.length ? '' : recuentoHTML(true)))
-      + cartas + vacio + final + (lista.length ? pie : '');
+      + cartas + vacio + yaLeidasSlide + final + (lista.length || nLeidas ? pie : '');
   }
 
   // Metadatos de una noticia: número de fuentes y de titulares comparados
@@ -1129,7 +1294,7 @@
   //   6. Pie
   function portadaHTML(lista) {
     const [apertura, ...resto] = lista;
-    const porSeccion = Object.keys(CATS)
+    const porSeccion = seccionesPorInteres(Object.keys(CATS))
       .map((k) => [k, resto.filter((n) => cat(n) === k)])
       .filter(([, ns]) => ns.length);
     const bloques = porSeccion.filter(([, ns]) => ns.length > 1);
@@ -1155,6 +1320,7 @@
         <div class="bloque-cab"><h2 id="b-breves">Breves</h2></div>
         <div class="items rejilla-items">${breves.map((n) => itemHTML(n, true)).join('')}</div>
       </section>` : ''}
+      ${yaLeidasListaHTML()}
       ${pieHTML()}
     </div>`;
   }
@@ -1207,6 +1373,7 @@
         ${n.porque ? `<p class="porque"><b>Por qué te importa.</b> ${esc(n.porque)}</p>` : ''}
         ${n.correccion ? `<p class="correccion"><b>Corrección.</b> ${esc(n.correccion)}</p>` : ''}
         ${titulares ? `<h3>Cómo lo titulan</h3><ul class="titulares">${titulares}</ul>` : ''}
+        ${historiaAnteriorHTML(n)}
         ${fuentes ? `<h3>Fuentes</h3><ul class="lista-fuentes">${fuentes}</ul>` : ''}
         <p class="firma">Redactado por pulso a partir de las fuentes citadas. Publicado el ${esc(fecha)}.${n.ejemplo ? ' Contenido de ejemplo.' : ''}</p>`}
         <div class="acciones">
@@ -1262,6 +1429,7 @@
         </ul>
       </nav>
       ${avisosHTML()}
+      ${tuPulsoHTML()}
       <section class="menu-bloque lectura" id="lectura" aria-labelledby="lectura-titulo">
         <h2 class="menu-tit" id="lectura-titulo">Lectura</h2>
         <div class="pref">
@@ -1571,9 +1739,10 @@
     const barra = main.querySelector('.progreso i');
     observador = new IntersectionObserver((entradas) => {
       entradas.forEach((en) => {
-        if (!en.isIntersecting) { en.target.classList.remove('activa'); return; }
+        const sid = en.target.id.startsWith('s-') ? en.target.id.slice(2) : null;
+        if (!en.isIntersecting) { en.target.classList.remove('activa'); if (sid) tarjetaVista(sid, false); return; }
         en.target.classList.add('activa');
-        if (en.target.id.startsWith('s-')) { contarLectura(en.target.id.slice(2)); medir('lectura', en.target.id.slice(2)); }
+        if (sid) { tarjetaVista(sid, true); contarLectura(sid); medir('lectura', sid); }
         const i = slides.indexOf(en.target);
         if (barra) barra.style.setProperty('--p', slides.length > 1 ? i / (slides.length - 1) : 1);
       });
@@ -1761,6 +1930,8 @@
     }
     if (menu.open) menu.close();
     contarLectura(n.id);
+    if (!abiertas.has(n.id)) sumarInteres(n, 2);
+    marcarLeida(n);
     abiertas.add(n.id);
     medir('lectura', n.id);
     ficha.classList.remove('saliendo');
@@ -1785,7 +1956,7 @@
 
   function guardar(id, boton) {
     if (estado.guardadas.has(id)) estado.guardadas.delete(id);
-    else estado.guardadas.add(id);
+    else { estado.guardadas.add(id); sumarInteres(buscar(id), 3); }
     escribir('pulso-guardadas', JSON.stringify([...estado.guardadas]));
     const g = estado.guardadas.has(id);
     if (estado.lector) sincronizarGuardadas(g ? { anadir: [id] } : { quitar: [id] });
@@ -1843,6 +2014,7 @@
     const n = buscar(id);
     if (!n) return;
     medir('compartir', id);
+    sumarInteres(n, 3);
     // /n/<id>: la tarjeta del enlace en WhatsApp, X o Bluesky sale con el titular y la foto de la noticia
     const url = `${location.origin}/n/${encodeURIComponent(id)}`;
     // En el móvil abre el menú nativo de compartir (WhatsApp, Instagram…)
@@ -1862,6 +2034,7 @@
     const n = buscar(id);
     if (!n) return;
     medir('compartir', id);
+    sumarInteres(n, 3);
     if (boton) boton.disabled = true;
     try {
       await document.fonts.load('850 100px Archivo').catch(() => {});
@@ -1954,6 +2127,7 @@
     } else {
       const n = buscar(que);
       if (!n) return;
+      sumarInteres(n, 1); marcarLeida(n);
       partes = [n.titular + '.', n.entradilla, ...(n.puntos || []).map((p) => (typeof p === 'string' ? p : p.texto)),
         n.porque ? `Por qué te importa: ${n.porque}` : ''];
       medir('lectura', n.id);
@@ -2212,7 +2386,7 @@
     } else if (d.filtro) {
       if (menu.open) cerrarMenu();
       if (ficha.open) cerrarFicha();
-      estado.cat = d.filtro;
+      estado.cat = d.filtro; estado.verLeidas = false;
       cambiar(pintar);
       if (d.filtro === 'guardadas') traerGuardadas();
     } else if (d.momento) {
@@ -2244,6 +2418,17 @@
       guardar(d.guardar, t);
     } else if (d.compartir) {
       compartir(d.compartir);
+    } else if ('verLeidas' in d) {
+      estado.verLeidas = true; pintar();
+      if (estado.modo === 'flash') main.querySelector(`#s-${CSS.escape(estado.yaLeidas[0]?.id || '')}`)?.scrollIntoView({ behavior: suave });
+    } else if (d.algoritmo) {
+      const aj = ajusteAlgoritmo(); aj[d.algoritmo] = !aj[d.algoritmo];
+      escribir(AJUSTE_K, JSON.stringify(aj)); t.setAttribute('aria-pressed', aj[d.algoritmo]);
+      estado.verLeidas = false; pintar();
+    } else if ('olvidarGustos' in d) {
+      try { localStorage.removeItem(PERFIL_K); localStorage.removeItem(LEIDAS_K); } catch (e) { /* nada */ }
+      $('#menu-cuerpo').innerHTML = menuHTML(); estado.verLeidas = false; pintar();
+      avisar('Listo: tu portada vuelve a empezar de cero');
     } else if (d.escuchar) {
       escuchar(d.escuchar, t);
     } else if (d.historia) {
@@ -2599,6 +2784,7 @@
   let irAComentariosDe = null;
 
   function irAComentarios(id) {
+    sumarInteres(buscar(id), 1);
     const enFicha = ficha.open && decodeURIComponent(location.hash.slice(1)) === id;
     if (enFicha) { bajarAComentarios(); return; }
     irAComentariosDe = id;

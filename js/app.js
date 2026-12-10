@@ -410,7 +410,9 @@
   };
   try {
     const t = JSON.parse(leer('pulso-tiempo'));
-    if (t && tiempo.lugar && t.lat === tiempo.lugar.lat && t.lon === tiempo.lugar.lon) Object.assign(tiempo, { datos: t.datos, cuando: t.cuando, estado: 'listo' });
+    if (t && tiempo.lugar && t.lat === tiempo.lugar.lat && t.lon === tiempo.lugar.lon)
+      // Lo guardado de MET Norway se enseña, pero se pide otra vez enseguida por si ya hay AEMET
+      Object.assign(tiempo, { datos: t.datos, cuando: t.datos?.fuente === 'AEMET' ? t.cuando : 0, estado: 'listo' });
   } catch (e) { /* sin tiempo guardado */ }
 
   // La ciudad de la lista más cercana a un punto (para poner nombre a «mi ubicación»)
@@ -429,7 +431,7 @@
     if (!l) return;
     tiempo.estado = 'cargando'; repintarTiempo();
     try {
-      const r = await fetch(`/api/tiempo?lat=${l.lat}&lon=${l.lon}`);
+      const r = await fetch(`/api/tiempo?lat=${l.lat}&lon=${l.lon}&f=aemet`);
       const d = await r.json();
       if (!r.ok || d.error) throw new Error(d.error);
       Object.assign(tiempo, { datos: d, cuando: Date.now(), estado: 'listo' });

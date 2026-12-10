@@ -26,7 +26,7 @@ export async function onRequestGet({ request, env, waitUntil }) {
       || !u.searchParams.get('lat') || !u.searchParams.get('lon')) return fallo('Faltan las coordenadas.');
 
   // Caché de Cloudflare por punto redondeado: muchos lectores de la misma zona = una sola consulta
-  const clave = new Request(`https://pulso.com.es/api/tiempo?lat=${lat}&lon=${lon}`);
+  const clave = new Request(`https://pulso.com.es/api/tiempo?lat=${lat}&lon=${lon}&f=aemet`);  // «f»: cambia si cambia la fuente, para no servir lo viejo
   const cache = caches.default;
   const guardada = await cache.match(clave);
   if (guardada) return guardada;
